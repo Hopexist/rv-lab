@@ -100,3 +100,21 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 - The `frontend-design` and `playwright` plugins were not installed. The app's own browser and a headless Edge were used instead.
 - System fonts only, so the site loads nothing from elsewhere.
 - The theme follows the system unless the reader picks one.
+
+## Phase 8: Ship
+
+**Done**
+- README, `docs/FINDINGS.md`, MIT license, demo GIF, page description and social image.
+- Every table in the two documents is written from `bench/results/` by `npm run bench`, and a test fails if they differ. Figures inside sentences were typed from those tables, and no test checks them.
+- 4 planted errors in the tables were all caught.
+
+**Decisions**
+- License: MIT, held by "Hopexist", the GitHub account's name. Change it if you want another license or name.
+- `bench/PREDICTIONS.md` stays as it was written. FINDINGS.md says where it was wrong.
+
+**Seen once and not explained**
+- While taking screenshots with a headless browser, one uncaught exception was reported from a script with no address, so not from a file of the site. It did not return in six more sessions, five of them on the production build.
+
+**Left for the owner**
+- Merge the pull requests in order. The live site is built from `main`, so it stays on the Phase 1 page until then.
+- On GitHub, set the repository's description and topics, and upload `public/social.png` as the social preview.
