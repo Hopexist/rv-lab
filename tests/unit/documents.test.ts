@@ -24,3 +24,13 @@ test('what the findings say about winners is still true', () => {
   expect(mpki('interpreter', 'bimodal')).toBeLessThan(mpki('interpreter', 'perceptron'))
   expect(mpki('correlated', 'perceptron')).toBeGreaterThanOrEqual(mpki('correlated', 'bimodal'))
 })
+
+test.each(DOCUMENTS)('%s says what the speedup is measured against', (url) => {
+  const paragraphs = readFileSync(url, 'utf8').replaceAll('\r\n', '\n').split('\n\n')
+  for (const p of paragraphs.filter((text) => text.includes('<!-- =speedup'))) {
+    expect(p).toMatch(/not.taken/)
+    expect(p).toContain('<!-- =stages -->')
+    expect(p).toContain('<!-- =programs -->')
+  }
+  expect(paragraphs.join('\n')).not.toMatch(/no prediction/)
+})

@@ -37,7 +37,7 @@ function tables(): Record<string, string> {
   const share = (r: Row, cause: string) => `${((100 * Number(r[`cycles:${cause}`])) / Number(r['cycles'])).toFixed(0)}%`
 
   return {
-    headline: table(['Predictor, 4 KiB', 'Mispredicts per 1,000 instructions', 'Instructions per cycle', 'Speedup'], PREDICTORS.map((p) => [
+    headline: table(['Predictor, 4 KiB', 'Mispredicts per 1,000 instructions', 'Instructions per cycle', 'Speedup over always not taken'], PREDICTORS.map((p) => [
       PREDICTOR_NAMES[p], mean(each(accuracy, { predictor: p }, 'mpki')).toFixed(1),
       geomean(each(accuracy, { predictor: p }, 'ipc')).toFixed(2), `${geomean(speedups(p)).toFixed(2)}×`,
     ])),
@@ -86,9 +86,19 @@ function figures(): Record<string, string> {
   const one = (where: Row, value: string) => values(targets, where, value)[0] as number
   const list = { kernel: 'linked-list', predictor: 'tage' }
   const jump = { kernel: 'interpreter', btb: 'none', ras: 16 }
+  /** The one value a column has in every row. Fails if the experiment ever mixes several. */
+  const only = (rows: Row[], column: string) => {
+    const found = new Set(rows.map((r) => r[column]))
+    if (found.size !== 1) throw new Error(`${column} has ${found.size} values`)
+    return String([...found][0])
+  }
   return {
+    programs: String(new Set(accuracy.map((r) => r['kernel'])).size),
+    stages: only(accuracy, 'frontEndDepth'),
+    penalty: String(2 + Number(only(accuracy, 'frontEndDepth'))), // PLAN.md 2.1: a mispredict costs 2 + F
     speedup: speed('tage', 'not-taken').toFixed(1),
     'largest-gain': percent(Math.max(...PREDICTORS.filter((p) => values(budget, { predictor: p }, 'mpki').length).map(gain))),
+    'speedup-bimodal': speed('bimodal', 'not-taken').toFixed(1),
     'gap-0': gap(0).toFixed(2),
     'gap-15': gap(15).toFixed(2),
     'gap-ratio': (gap(15) / gap(0)).toFixed(1),
