@@ -1,0 +1,6 @@
+{
+  // Checks src/core/ with no DOM and no Node types, so using either is a type error.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/core"]
+}
