@@ -1,5 +1,5 @@
 /**
- * Writes the tables in README.md and docs/FINDINGS.md from bench/results/, between marker comments.
+ * Writes the tables and figures in README.md and docs/FINDINGS.md from bench/results/, between marker comments.
  * Run by `npm run bench`. A test checks that the documents are up to date.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -68,10 +68,48 @@ function tables(): Record<string, string> {
   }
 }
 
-/** The document with every marked table replaced by the current one. */
+/** Figures used inside sentences. */
+function figures(): Record<string, string> {
+  const [accuracy, budget, depth, stacks, targets] = ['accuracy', 'budget', 'depth', 'cpi-stacks', 'btb-ras'].map(rowsOf) as [Row[], Row[], Row[], Row[], Row[]]
+  const values = (rows: Row[], where: Row, value: string) =>
+    rows.filter((r) => Object.entries(where).every(([k, v]) => r[k] === v)).map((r) => Number(r[value]))
+  const mpki = (predictor: string) => mean(values(accuracy, { predictor }, 'mpki'))
+  const ipc = (predictor: string, frontEndDepth = 7) => geomean(values(depth, { predictor, frontEndDepth }, 'ipc'))
+  const speed = (predictor: string, over: string) => geomean(values(accuracy, { predictor }, 'cycles').map((c, i) =>
+    (values(accuracy, { predictor: over }, 'cycles')[i] as number) / c))
+  const gap = (f: number) => ipc('tage', f) - ipc('not-taken', f)
+  const gain = (predictor: string) => {
+    const at = (budgetBytes: number) => mean(values(budget, { predictor, budgetBytes }, 'mpki'))
+    return 1 - at(65536) / at(1024)
+  }
+  const percent = (x: number) => `${(100 * x).toFixed(0)}%`
+  const one = (where: Row, value: string) => values(targets, where, value)[0] as number
+  const list = { kernel: 'linked-list', predictor: 'tage' }
+  const jump = { kernel: 'interpreter', btb: 'none', ras: 16 }
+  return {
+    speedup: speed('tage', 'not-taken').toFixed(1),
+    'largest-gain': percent(Math.max(...PREDICTORS.filter((p) => values(budget, { predictor: p }, 'mpki').length).map(gain))),
+    'gap-0': gap(0).toFixed(2),
+    'gap-15': gap(15).toFixed(2),
+    'gap-ratio': (gap(15) / gap(0)).toFixed(1),
+    'fewer-mispredicts': percent(1 - mpki('tage') / mpki('bimodal')),
+    'tage-over-bimodal': percent(speed('tage', 'bimodal') - 1),
+    'perfect-over-tage': percent(speed('perfect', 'tage') - 1),
+    'list-memory': percent((values(stacks, list, 'cycles:dcache')[0] as number) / (values(stacks, list, 'cycles')[0] as number)),
+    'no-stack': percent(one({ kernel: 'fibonacci', btb: '512x4', ras: 0 }, 'cycles') / one({ kernel: 'fibonacci', btb: '512x4', ras: 16 }, 'cycles') - 1),
+    'lucky-jumps': (one(jump, 'indirectJumps') - one(jump, 'jumpMispredicts')).toLocaleString('en-US'),
+    jumps: one(jump, 'indirectJumps').toLocaleString('en-US'),
+  }
+}
+
+/** The document with every marked table and figure replaced by the current one. */
 export function fill(text: string): string {
-  const all = tables()
-  return text.replace(/(<!-- table:([\w-]+) -->\n)[^]*?(<!-- end -->)/g, (_, open: string, name: string, close: string) => {
+  const [all, single] = [tables(), figures()]
+  return text.replace(/(<!-- =([\w-]+) -->).*?(<!-- = -->)/g, (_, open: string, name: string, close: string) => {
+    const made = single[name]
+    if (!made) throw new Error(`no figure is called "${name}"`)
+    return open + made + close
+  }).replace(/(<!-- table:([\w-]+) -->\n)[^]*?(<!-- end -->)/g, (_, open: string, name: string, close: string) => {
     const made = all[name]
     if (!made) throw new Error(`no table is called "${name}"`)
     return `${open}\n${made}\n\n${close}`

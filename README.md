@@ -10,7 +10,7 @@ rv-lab is a RISC-V processor (RV32IM) that runs in your browser. Write a small a
 
 ## What the study found
 
-A good branch predictor makes this pipeline about 1.7 times as fast as no prediction, and a simple 2-bit one gets most of that. Averages over 13 small programs, with 7 extra fetch stages:
+A good branch predictor makes this pipeline about <!-- =speedup -->1.7<!-- = --> times as fast as no prediction, and a simple 2-bit one gets most of that. Averages over 13 small programs, with 7 extra fetch stages:
 
 <!-- table:headline -->
 
@@ -29,11 +29,13 @@ A good branch predictor makes this pipeline about 1.7 times as fast as no predic
 
 <!-- end -->
 
-Three results went against expectations:
+Every experiment had a written prediction. These were wrong:
 
-- **More storage did not help.** From 1 to 64 KiB, no predictor's average improved by more than 5%, and gshare got worse.
-- **The best predictor on average is not the best everywhere.** The perceptron beats TAGE-lite on CRC-32 and binary search, and the plain 2-bit predictor beats both on the bytecode interpreter.
-- **A branch target buffer made the interpreter's main jump worse**, although it made the program faster overall.
+- **Prediction pays more than expected.** Both speedup estimates, for TAGE-lite and for perfect prediction, were too low.
+- **The perceptron learned nothing from the correlated branch.** It was expected to get part of it.
+- **A branch target buffer made the interpreter's main jump worse.** It was expected to do little for it. The program as a whole still got faster.
+
+Two more things to know before choosing a predictor from this table. Going from 1 to 64 KiB improved no average by more than <!-- =largest-gain -->4%<!-- = -->, and made gshare worse. And the leader does not lead everywhere: the perceptron beats TAGE-lite on CRC-32 and binary search, and the plain 2-bit predictor beats both on the bytecode interpreter.
 
 [docs/FINDINGS.md](docs/FINDINGS.md) has all six experiments, each with the prediction written down beforehand. These are small programs with few branches, so do not expect the same numbers from large software.
 
@@ -64,10 +66,10 @@ You need Node 22.18 or later.
 npm ci
 npm run dev      # the site, on your machine
 npm test         # all tests
-npm run bench    # all 983 benchmark runs, about 10 seconds
+npm run bench    # every benchmark, about 10 seconds
 ```
 
-`npm run bench` rewrites `bench/results/` and the tables on this page. Results do not depend on the machine, so on a fresh clone `git status` should show no change afterwards.
+`npm run bench` rewrites `bench/results/` and the numbers on this page. Results do not depend on the machine, so on a fresh clone `git status` should show no change afterwards.
 
 ## Where things are
 

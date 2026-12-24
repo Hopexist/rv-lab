@@ -92,8 +92,8 @@ export function App({ shared = null }: { shared?: Shared | null }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
-      if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input, textarea, select')) return
-      if (event.key === ' ' && target.closest('button, summary, a')) return // Space presses the button
+      if (event.ctrlKey || event.metaKey || event.altKey || target.closest('textarea, select, input:not([type=range], [type=checkbox])')) return
+      if (event.key === ' ' && target.closest('button, summary, a, input')) return // Space presses the button
       const act: Record<string, () => void> = {
         ' ': toggleRun,
         ArrowRight: () => { send({ type: 'step', cycles: 1 }) },
@@ -104,7 +104,7 @@ export function App({ shared = null }: { shared?: Shared | null }) {
         '?': () => { setHelp((h) => !h) },
       }
       const run = act[event.key.length === 1 ? event.key.toLowerCase() : event.key]
-      if (!run || (target.closest('[role=tablist]') && event.key.startsWith('Arrow'))) return
+      if (!run || (target.closest('[role=tablist], input') && event.key.startsWith('Arrow'))) return
       event.preventDefault()
       run()
     }

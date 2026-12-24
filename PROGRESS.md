@@ -77,10 +77,10 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 **Gate**
 - First visit: the example is already run, and the first screen opens on a mispredict with its reason in a sentence. No click is needed.
 - Scrolling a 164,618-cycle run (`matmul`), 300 frames in headless Edge on the development machine: median 9 ms per frame, worst 35 ms, no task over 50 ms, both at wheel speed and dragging from end to end.
-- Keyboard: every shortcut and the arrow keys in the diagram were exercised with key events in the browser.
+- Keyboard: checked with real key presses in headless Edge. Tab reaches every control on the first screen (screens are one stop, then arrow keys), typing in the editor triggers no shortcut, and Space on a button only presses that button. Found and fixed in Phase 8: the letter shortcuts did nothing while the timeline had focus.
 - Contrast: a unit test computes it for every text and background pair in `tokens.css`, light and dark, and requires 4.5:1. It also keeps the two copies of the dark theme identical.
 - 390 px: no sideways page scroll on any of the four screens. No console errors in a clean browser.
-- Reduced motion: all transitions are switched off by one rule in `app.css`. Checked by reading, not in a browser with the setting on.
+- Reduced motion: transitions run normally and are off when the setting is on, checked in headless Edge.
 - 6 planted bugs (contrast, dark theme, rounding) were all caught. Layout and React wiring have no automated tests; they were checked by eye at 1440, 1024 and 390 px.
 
 **Walkthrough: problems found and fixed**
@@ -105,7 +105,7 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 
 **Done**
 - README, `docs/FINDINGS.md`, MIT license, demo GIF, page description and social image.
-- Every table in the two documents is written from `bench/results/` by `npm run bench`, and a test fails if they differ. Figures inside sentences were typed from those tables, and no test checks them.
+- Every table and measured figure in the two documents is written from `bench/results/` by `npm run bench`, and a test fails if they differ. A second test checks the claims about which predictor wins where.
 - 4 planted errors in the tables were all caught.
 
 **Decisions**
@@ -116,5 +116,7 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 - While taking screenshots with a headless browser, one uncaught exception was reported from a script with no address, so not from a file of the site. It did not return in six more sessions, five of them on the production build.
 
 **Left for the owner**
-- Merge the pull requests in order. The live site is built from `main`, so it stays on the Phase 1 page until then.
+- Merge pull requests 2 to 8 in order, each with **Create a merge commit**. Squash and rebase give commits new hashes, and the results record one, so `npm run bench` would no longer reproduce the committed files.
+- After each merge, delete the merged branch, so that GitHub points the next pull request at `main`. Check that its base says `main` before merging it.
+- The live site is built from `main`, so it stays on the Phase 1 page until then.
 - On GitHub, set the repository's description and topics, and upload `public/social.png` as the social preview.

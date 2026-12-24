@@ -4,7 +4,7 @@ Six experiments on 13 small programs. The predictions come from [bench/PREDICTIO
 
 Unless stated otherwise, every predictor has 4 KiB of storage and the pipeline has F = 7 extra fetch stages, so a mispredict costs 9 cycles. Caches and the branch target buffer are ideal, so that only the direction predictor differs. MPKI means mispredicts per 1,000 instructions.
 
-The tables are written from `bench/results/` by `npm run bench`. Explanations marked "probably" were not tested on their own.
+The tables and the measured figures in the text are written from `bench/results/` by `npm run bench`. Explanations marked "probably" were not tested on their own.
 
 | Experiment | Prediction | Verdict |
 |---|---|---|
@@ -46,7 +46,7 @@ The order was right, but the top three are so close that their order means littl
 
 **Wrong:** the perceptron learned nothing from the correlated branches and did as badly as the 2-bit predictor. The third branch depends on whether the first two differ. A perceptron adds up weighted evidence, and no set of weights can express "differ". It was expected to get part of it, and got none.
 
-**Where the leader loses:** TAGE-lite has the best mean, but the perceptron beats it clearly on `crc32` and `binary-search`, and the 2-bit predictor beats it on `sieve` and `interpreter`. When a branch follows random data, history is noise. TAGE-lite probably spends entries on patterns that never return, while a perceptron can learn to ignore them.
+**Where the leader loses:** TAGE-lite has the best mean, but the perceptron beats it clearly on `crc32` and `binary-search`, and even the 2-bit predictor beats it on `crc32`, `binary-search`, `sieve` and `interpreter`. When a branch follows random data, history is noise. TAGE-lite probably spends entries on patterns that never return, while a perceptron can learn to ignore them.
 
 **A caution about `short-loops`:** TAGE-lite was changed after a run of this program showed two branches evicting each other for ever. The fix is a general one, but it was made after seeing this program, so its score there is not a fair test.
 
@@ -70,7 +70,7 @@ The order was right, but the top three are so close that their order means littl
 
 <!-- end -->
 
-The first part held: the largest gain is under 6%.
+The first part held: the largest gain is <!-- =largest-gain -->4%<!-- = -->.
 
 **Wrong:** TAGE-lite did not gain least. The 1-bit and 2-bit predictors gained nothing at all, since 1 KiB already gives every branch its own counter. Gshare and local got worse. In gshare a bigger table comes with a longer history, so each branch is spread over more counters. When the outcomes are random (`crc32`, `lfsr`, `correlated`), that probably means more counters to train and nothing to learn. It does help where a long pattern exists: `quicksort-sorted` improves.
 
@@ -124,7 +124,7 @@ Large programs have thousands of branches that compete for entries. This experim
 
 <!-- end -->
 
-Right: the gap grows from 0.15 to 0.36, about 2.4 times. A mispredict costs 2 + F cycles, so a deeper front end multiplies every wrong guess. Perfect prediction stays flat, which shows that wrong guesses are the only cost of depth in this model. A real designer deepens a pipeline to raise the clock speed. That benefit is not modelled here, so these numbers do not say that shallow is better.
+Right: the gap grows from <!-- =gap-0 -->0.15<!-- = --> to <!-- =gap-15 -->0.36<!-- = -->, about <!-- =gap-ratio -->2.4<!-- = --> times. A mispredict costs 2 + F cycles, so a deeper front end multiplies every wrong guess. Perfect prediction stays flat, which shows that wrong guesses are the only cost of depth in this model. A real designer deepens a pipeline to raise the clock speed. That benefit is not modelled here, so these numbers do not say that shallow is better.
 
 <details>
 <summary>Per program, F = 0 to F = 15</summary>
@@ -180,7 +180,7 @@ Right: the gap grows from 0.15 to 0.36, about 2.4 times. A mispredict costs 2 + 
 
 **Too low, both times.** Not-taken is probably a weaker baseline than expected, because most branches here close loops and are taken.
 
-The steps are uneven. Going from no prediction to 2-bit counters gives most of the gain. Going from 2-bit to TAGE-lite removes 29% of the mispredicts and makes programs only 9% faster. Perfect prediction would add another 23% on top of TAGE-lite, much of it on branches that depend on random data.
+The steps are uneven. Going from no prediction to 2-bit counters gives most of the gain. Going from 2-bit to TAGE-lite removes <!-- =fewer-mispredicts -->29%<!-- = --> of the mispredicts and makes programs only <!-- =tage-over-bimodal -->9%<!-- = --> faster. Perfect prediction would add another <!-- =perfect-over-tage -->23%<!-- = --> on top of TAGE-lite, much of it on branches that depend on random data.
 
 ## 5. Where the cycles go
 
@@ -208,7 +208,7 @@ The steps are uneven. Going from no prediction to 2-bit counters gives most of t
 
 <!-- end -->
 
-Right on all four. Even with the best predictor, mispredicts are also the largest loss on `crc32`, `interpreter`, `correlated` and `string-search`, which was not predicted. On `linked-list` no predictor can matter: 94% of the time goes to memory.
+Right on all four. Even with the best predictor, mispredicts are also the largest loss on `crc32`, `interpreter`, `correlated` and `string-search`, which was not predicted. On `linked-list` no predictor can matter: <!-- =list-memory -->94%<!-- = --> of the time goes to memory.
 
 ## 6. Branch target buffer and return stack
 
@@ -233,8 +233,8 @@ The BTB remembers where jumps go, so fetch can follow them at once. The return s
 
 <!-- end -->
 
-The first three held. Without the return stack `fibonacci` takes 52% more cycles, because one `ret` goes back to different places and the BTB remembers only the last.
+The first three held. Without the return stack `fibonacci` takes <!-- =no-stack -->52%<!-- = --> more cycles, because one `ret` goes back to different places and the BTB remembers only the last.
 
-**Wrong in an interesting way:** the BTB does not do "little" for the interpreter's jump, it does harm. That jump goes to a different handler almost every time, so the last target is nearly always wrong. Without a BTB, fetch simply carries on to the next instruction, which happens to be the handler for "add". That is right 3,000 times out of 16,017, by accident of layout. The program is still faster with the BTB, because all its other jumps are predicted.
+**Wrong in an interesting way:** the BTB does not do "little" for the interpreter's jump, it does harm. That jump goes to a different handler almost every time, so the last target is nearly always wrong. Without a BTB, fetch simply carries on to the next instruction, which happens to be the handler for "add". That is right <!-- =lucky-jumps -->3,000<!-- = --> times out of <!-- =jumps -->16,017<!-- = -->, by accident of layout. The program is still faster with the BTB, because all its other jumps are predicted.
 
 Predictors that choose a target by history exist for this kind of jump. None is built here.
