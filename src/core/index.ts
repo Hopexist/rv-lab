@@ -1,2 +1,5 @@
-// Public entry point of the simulator. Phase 1 adds the first exports.
-export {}
+// Public entry point of the simulator.
+export { AssemblerError, assemble, type Diagnostic, type Program } from './asm/assembler.ts'
+export { disassemble } from './isa/disasm.ts'
+export { Iss, type Commit, type Halt } from './iss/iss.ts'
+export { Memory } from './memory.ts'

@@ -45,6 +45,7 @@ The register file writes in the first half of a cycle and reads in the second, s
 
 - If `mtvec` was never written, `ECALL` with `a7 = 93` halts at commit, with no serialization cost.
 - If `mtvec` was written, `ECALL` traps normally.
+- Any other trap while `mtvec` was never written (`EBREAK`, an illegal instruction, a taken jump or branch to an address that is not 4-byte aligned, `ECALL` with another `a7`) stops the run with an error giving the PC and the reason. The trapping instruction does not commit.
 - If the ELF has a `tohost` symbol, a nonzero store to it halts. A value of 1 is a pass; anything else is a failure.
 - Every run has a cycle limit, so an infinite loop reports instead of hanging.
 
@@ -144,7 +145,7 @@ Each kernel checks its own answer and exits with a pass or fail code.
 5. **Where cycles go:** CPI stacks with real caches on.
 6. **BTB and RAS ablation:** interpreter and Fibonacci with each turned off.
 
-Rules: report misses as well as wins, give per-kernel results beside every average, and record the config and git commit in each result file. Write down a prediction for each experiment before running it; the README's best material will be where the prediction was wrong.
+Rules: report misses as well as wins, give per-kernel results beside every average, and record the config and git commit in each result file. The commit recorded is the last one that touched `src/core/`, `bench/cli.ts` or `bench/programs/`, so a fresh clone reproduces the same file. Write down a prediction for each experiment before running it; the README's best material will be where the prediction was wrong.
 
 ## 4. Phases
 
@@ -163,8 +164,10 @@ Start each phase in a fresh Claude Code session with:
 - Decoder, ALU, disassembler, sparse memory
 - Two-pass assembler: labels, `.word`, `.byte`, `.space`, `.align`, `.text`, `.data`, `%hi`, `%lo`, common pseudo-instructions, errors with line and column
 - ISS that commits one instruction per step
+- Assembled programs start at `0x80000000` (`.text`, up to 1 MiB) with `.data` at `0x80100000`; every register starts at 0
+- CSR instructions, `MRET` and `FENCE.I` are not part of RV32IM and arrive in Phase 2
 
-**Gate:** every RV32IM instruction has unit tests, including edge cases. Disassembling then reassembling any supported instruction gives the same word.
+**Gate:** every RV32IM instruction has unit tests, including edge cases. Disassembling then reassembling any supported instruction gives the same word. `FENCE` encodings with no standard assembly syntax disassemble as `.word`.
 
 ### Phase 2: Official tests
 - CI job `build-riscv-tests.yml`, run by hand, which installs `gcc-riscv64-unknown-elf`, builds the binaries and commits them to `tests/elf/` with the upstream license
