@@ -86,4 +86,4 @@ npm run bench    # every benchmark, about 10 seconds
 
 ## License
 
-[MIT](LICENSE). The test programs in `tests/elf` come from the RISC-V project and keep [their](tests/elf/LICENSE.riscv-tests) [licenses](tests/elf/LICENSE.riscv-test-env).
+[MIT](LICENSE). The test programs in `tests/elf` come from the RISC-V project and keep [their](tests/elf/LICENSE.riscv-tests) [licenses](tests/elf/LICENSE.riscv-test-env). The bundled fonts have [their own open license](src/ui/fonts/README.md).
