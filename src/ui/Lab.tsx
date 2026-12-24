@@ -107,7 +107,8 @@ export function Lab() {
     link.click()
     URL.revokeObjectURL(link.href)
   }
-  const where = kernel === ALL ? 'mean of all 13 kernels' : kernel
+  const where = kernel === ALL ? `mean of all ${data.kernels.length} kernels` : kernel
+  const studyDepth = results.accuracy[0]?.frontEndDepth
 
   return (
     <div className="lab">
@@ -124,7 +125,7 @@ export function Lab() {
         </fieldset>
         <label>Program
           <select value={kernel} onChange={(e) => { setKernel(e.target.value) }}>
-            <option value={ALL}>All 13 kernels</option>
+            <option value={ALL}>All {data.kernels.length} kernels</option>
             {data.kernels.map((k) => <option key={k}>{k}</option>)}
           </select>
         </label>
@@ -153,12 +154,16 @@ export function Lab() {
                 </tbody>
               </table>
             </div>
+            <p className="hint">
+              Speedup compares with always guessing not taken on the same pipeline, with {depth} extra fetch stages
+              {kernel === ALL ? `, as a geometric mean over ${data.kernels.length} small programs` : ''}.
+            </p>
           </section>
-          <Bars title={`Mispredicts per 1,000 instructions at ${budget / 1024} KiB`} note="7 extra fetch stages, ideal target buffer and caches. Lower is better." groups={data.perKernel} />
+          <Bars title={`Mispredicts per 1,000 instructions at ${budget / 1024} KiB`} note={`${studyDepth} extra fetch stages, ideal target buffer and caches. Lower is better.`} groups={data.perKernel} />
           <Lines title={`Speed against pipeline depth, ${where}`} note="4 KiB predictors. A deeper front end makes each wrong guess cost more. Higher is better." xLabel="Extra fetch stages" yLabel="Instructions per cycle" series={data.byDepth} digits={3} />
-          <Lines title={`Mispredicts against storage, ${where}`} note="7 extra fetch stages. Lower is better." xLabel="Predictor storage" yLabel="Mispredicts per 1,000 instructions" series={data.byBudget} digits={2} />
+          <Lines title={`Mispredicts against storage, ${where}`} note={`${studyDepth} extra fetch stages. Lower is better.`} xLabel="Predictor storage" yLabel="Mispredicts per 1,000 instructions" series={data.byBudget} digits={2} />
           {data.stacks.length > 0
-            ? <Stacks title="Where cycles go with real caches" note="4 KiB predictors, 7 extra fetch stages, 512-entry target buffer." unit="cycles per instruction" bars={data.stacks} />
+            ? <Stacks title="Where cycles go with real caches" note={`4 KiB predictors, ${results.stacks[0]?.frontEndDepth} extra fetch stages, 512-entry target buffer.`} unit="cycles per instruction" bars={data.stacks} />
             : <p className="notice">Cycle breakdowns were measured for always not taken, bimodal, TAGE-lite and perfect prediction. Choose one of those to see them.</p>}
         </>
       )}

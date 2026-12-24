@@ -10,11 +10,13 @@ rv-lab is a RISC-V processor (RV32IM) that runs in your browser. Write a small a
 
 ## What the study found
 
-A good branch predictor makes this pipeline about <!-- =speedup -->1.7<!-- = --> times as fast as no prediction, and a simple 2-bit one gets most of that. Averages over 13 small programs, with 7 extra fetch stages:
+With a good branch predictor (TAGE-lite), this pipeline runs about <!-- =speedup -->1.7<!-- = --> times as fast as it does when it always guesses "not taken". A simple 2-bit predictor already reaches <!-- =speedup-bimodal -->1.6<!-- = --> times. Both figures are for a pipeline with <!-- =stages -->7<!-- = --> extra fetch stages, averaged over <!-- =programs -->13<!-- = --> small programs. With fewer stages a wrong guess costs less, so the gain is smaller.
+
+In the table, speedup and instructions per cycle are geometric means, and mispredicts are plain means:
 
 <!-- table:headline -->
 
-| Predictor, 4 KiB | Mispredicts per 1,000 instructions | Instructions per cycle | Speedup |
+| Predictor, 4 KiB | Mispredicts per 1,000 instructions | Instructions per cycle | Speedup over always not taken |
 | --- | ---: | ---: | ---: |
 | Always not taken | 150.2 | 0.43 | 1.00× |
 | Backward taken | 54.9 | 0.64 | 1.49× |
@@ -31,7 +33,7 @@ A good branch predictor makes this pipeline about <!-- =speedup -->1.7<!-- = -->
 
 Every experiment had a written prediction. These were wrong:
 
-- **Prediction pays more than expected.** Both speedup estimates, for TAGE-lite and for perfect prediction, were too low.
+- **Prediction pays more than expected.** Both estimates of the speedup over always guessing "not taken", for TAGE-lite and for perfect prediction, were too low.
 - **The perceptron learned nothing from the correlated branch.** It was expected to get part of it.
 - **A branch target buffer made the interpreter's main jump worse.** It was expected to do little for it. The program as a whole still got faster.
 

@@ -1,8 +1,8 @@
 # Findings
 
-Six experiments on 13 small programs. The predictions come from [bench/PREDICTIONS.md](../bench/PREDICTIONS.md), committed before the first full run. They were not fully blind: that file says what had been seen.
+Six experiments on <!-- =programs -->13<!-- = --> small programs. The predictions come from [bench/PREDICTIONS.md](../bench/PREDICTIONS.md), committed before the first full run. They were not fully blind: that file says what had been seen.
 
-Unless stated otherwise, every predictor has 4 KiB of storage and the pipeline has F = 7 extra fetch stages, so a mispredict costs 9 cycles. Caches and the branch target buffer are ideal, so that only the direction predictor differs. MPKI means mispredicts per 1,000 instructions.
+Unless stated otherwise, every predictor has 4 KiB of storage and the pipeline has F = <!-- =stages -->7<!-- = --> extra fetch stages, so a mispredict costs <!-- =penalty -->9<!-- = --> cycles. Caches and the branch target buffer are ideal, so that only the direction predictor differs. MPKI means mispredicts per 1,000 instructions.
 
 The tables and the measured figures in the text are written from `bench/results/` by `npm run bench`. Explanations marked "probably" were not tested on their own.
 
@@ -11,7 +11,7 @@ The tables and the measured figures in the text are written from `bench/results/
 | 1. Accuracy | Order of all nine predictors; three programs where nothing helps; who learns the correlated branch | Right, except for the perceptron on the correlated branch |
 | 2. Budget | Under 15% better from 1 to 64 KiB; TAGE-lite gains least | First part right, second part wrong |
 | 3. Depth | The gap at least doubles from F = 0 to F = 15 | Right |
-| 4. Speedup | 1.6 for TAGE-lite, 2.0 for perfect | Both too low |
+| 4. Speedup over always not-taken | 1.6 for TAGE-lite, 2.0 for perfect | Both too low |
 | 5. Where cycles go | Linked list over 90% cache misses; mispredicts lead on three programs | Right, but they lead on more programs than those three |
 | 6. BTB and return stack | Four effects | Three right; the BTB does harm to one jump rather than little good |
 
@@ -151,11 +151,11 @@ Right: the gap grows from <!-- =gap-0 -->0.15<!-- = --> to <!-- =gap-15 -->0.36<
 
 </details>
 
-## 4. Speedup
+## 4. Speedup over always not-taken
 
 **Predicted:** over always-not-taken, a geometric mean of about 1.6 for TAGE-lite and 2.0 for perfect prediction.
 
-**Result:**
+**Result.** Each number is a program's cycles with the always-not-taken predictor divided by its cycles with this one, both with <!-- =stages -->7<!-- = --> extra fetch stages. The last row is the geometric mean over the <!-- =programs -->13<!-- = --> programs.
 
 <!-- table:speedup -->
 
@@ -180,7 +180,7 @@ Right: the gap grows from <!-- =gap-0 -->0.15<!-- = --> to <!-- =gap-15 -->0.36<
 
 **Too low, both times.** Not-taken is probably a weaker baseline than expected, because most branches here close loops and are taken.
 
-The steps are uneven. Going from no prediction to 2-bit counters gives most of the gain. Going from 2-bit to TAGE-lite removes <!-- =fewer-mispredicts -->29%<!-- = --> of the mispredicts and makes programs only <!-- =tage-over-bimodal -->9%<!-- = --> faster. Perfect prediction would add another <!-- =perfect-over-tage -->23%<!-- = --> on top of TAGE-lite, much of it on branches that depend on random data.
+The steps are uneven. Going from always guessing "not taken" to 2-bit counters gives most of the gain. Going from 2-bit to TAGE-lite removes <!-- =fewer-mispredicts -->29%<!-- = --> of the mispredicts and makes programs only <!-- =tage-over-bimodal -->9%<!-- = --> faster. Perfect prediction would add another <!-- =perfect-over-tage -->23%<!-- = --> on top of TAGE-lite, much of it on branches that depend on random data.
 
 ## 5. Where the cycles go
 
