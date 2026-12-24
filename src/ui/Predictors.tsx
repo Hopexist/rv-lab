@@ -7,7 +7,7 @@ import { count, hex, percent, PREDICTOR_NAMES } from './names.ts'
 const outcome = (taken: boolean) => (taken ? 'taken' : 'not taken')
 
 function verdict({ taken, actual }: Prediction): string {
-  if (actual === null) return 'not known yet, or on a wrong path'
+  if (actual === null) return 'never finished'
   return actual === taken ? 'right' : `wrong, it was ${outcome(actual)}`
 }
 

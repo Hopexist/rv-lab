@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { assemble, defaultCaches, type MachineConfig } from '../core/index.ts'
 import type { Selection } from '../worker/protocol.ts'
 import type { DiagramRow } from '../worker/session.ts'
@@ -65,10 +65,23 @@ export function App({ shared = null }: { shared?: Shared | null }) {
     setMessage(found?.selection ? '' : 'No mispredicts so far. Run further, or try a program with less regular branches.')
   }
 
+  // The first screen explains a mispredict straight away, so nobody has to go looking for one.
+  const greeted = useRef(shared !== null)
+  const done = state?.view.halted != null
+  useEffect(() => {
+    if (greeted.current || !done) return
+    greeted.current = true
+    send({ type: 'find-mispredict', after: 0 })
+  }, [done, send])
+
   const view = state?.view
   const running = state?.running ?? false
   const finished = view?.halted != null
   const edited = source !== loadedSource
+  /** The program did not assemble, so what is on screen belongs to the one before it. */
+  const broken = !edited && diagnostics.length > 0
+  const status = failure ?? (broken ? 'The program did not assemble. Fix the lines listed under the editor. The rest still shows the last program that ran.'
+    : message || (running ? 'Running' : (view?.halted ?? 'Paused')))
   const toggleRun = useCallback(() => {
     if (running) send({ type: 'pause' })
     else if (edited || finished) start(source, config, true)
@@ -155,17 +168,17 @@ export function App({ shared = null }: { shared?: Shared | null }) {
                 </select>
               </label>
               <button type="button" className="primary" onClick={toggleRun}>{running ? 'Pause' : edited ? 'Assemble and run' : finished ? 'Run again' : 'Run'}</button>
-              <button type="button" onClick={() => { send({ type: 'back', cycles: 1 }) }} disabled={!view?.cycle}>Step back</button>
-              <button type="button" onClick={() => { send({ type: 'step', cycles: 1 }) }} disabled={finished}>Step</button>
-              <button type="button" onClick={() => { send({ type: 'reset' }) }}>Reset</button>
-              <button type="button" onClick={nextMispredict}>Next mispredict</button>
+              <button type="button" onClick={() => { send({ type: 'back', cycles: 1 }) }} disabled={broken || !view?.cycle}>Step back</button>
+              <button type="button" onClick={() => { send({ type: 'step', cycles: 1 }) }} disabled={broken || finished}>Step</button>
+              <button type="button" onClick={() => { send({ type: 'reset' }) }} disabled={broken}>Reset</button>
+              <button type="button" onClick={nextMispredict} disabled={broken}>Next mispredict</button>
               {view && (
                 <label className="timeline">
                   <span>Cycle <output>{count(view.cycle)}</output> of {count(view.maxCycle)}</span>
-                  <input type="range" min={0} max={view.maxCycle} value={view.cycle} onChange={(e) => { send({ type: 'go-to', cycle: Number(e.target.value) }) }} />
+                  <input type="range" disabled={broken} min={0} max={view.maxCycle} value={view.cycle} onChange={(e) => { send({ type: 'go-to', cycle: Number(e.target.value) }) }} />
                 </label>
               )}
-              <p className="status" role="status">{failure ?? (message || (running ? 'Running' : (view?.halted ?? 'Paused')))}</p>
+              <p className="status" role="status">{status}</p>
             </div>
             <Settings config={config} onChange={(next) => { start(source, next, finished || running) }} />
             {view && state && tab === 'Pipeline' && (

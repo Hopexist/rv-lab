@@ -1,18 +1,35 @@
-/* Colors carry one meaning everywhere: blue is progress, any other hue is a cycle lost to that cause. */
+/*
+ * Every color, size, space and duration of the site.
+ *
+ * The look is a printed timing sheet: ruled lines, plain paper, data set in monospace. Color has one job.
+ * Blue is progress, from pale (just fetched) to deep (finished). Any other hue is a cycle lost, and each
+ * cause keeps its hue and its letter on every screen.
+ */
 :root {
   color-scheme: light;
   --surface: #ffffff;
-  --page: #f9f9f9;
+  --page: #f6f7f9;
+  --tint: #e8f0fb;
   --ink: #191919;
-  --ink-2: #666666;
-  --line: #e7e7e7;
-  --line-strong: #c2c2c2;
+  --ink-2: #5c6068;
+  --line: #e4e6ea;
+  --line-strong: #bfc4cc;
+  --accent: #1b64be;
+  --accent-hover: #0f4a96;
+  --on-accent: #ffffff;
+  --bad-ink: #b3261e;
+  --bad-tint: #fdeceb;
+
   --stage-IF: #cce3fd;
   --stage-F: #b6d5f8;
   --stage-ID: #9dc8f7;
   --stage-EX: #6aabf1;
   --stage-MEM: #338ced;
   --stage-WB: #1b64be;
+  --on-stage: #191919;
+  --on-stage-MEM: #0b0b0b;
+  --on-stage-WB: #ffffff;
+
   --cause-base: #257de0;
   --cause-id-redirect: #f47230;
   --cause-icache: #00b894;
@@ -21,22 +38,21 @@
   --cause-dcache: #008a17;
   --cause-muldiv: #6a4ce2;
   --cause-mispredict: #ec4647;
-  --cause-startup: #8a8a8a;
-  --tint: #eef4fc;
-  --on-stage: #191919;
-  --on-stage-dark: #ffffff;
+  --cause-startup: #a3a8b0;
   --on-cause-base: #ffffff;
-  --on-cause-id-redirect: #191919;
-  --on-cause-icache: #191919;
-  --on-cause-load-use: #191919;
-  --on-cause-serialize: #191919;
+  --on-cause-id-redirect: #0b0b0b;
+  --on-cause-icache: #0b0b0b;
+  --on-cause-load-use: #0b0b0b;
+  --on-cause-serialize: #0b0b0b;
   --on-cause-dcache: #ffffff;
   --on-cause-muldiv: #ffffff;
-  --on-cause-mispredict: #191919;
-  --on-cause-startup: #191919;
-  --cell-empty: #e7e7e7;
+  --on-cause-mispredict: #0b0b0b;
+  --on-cause-startup: #0b0b0b;
+
+  --cell-empty: #e4e6ea;
   --cell-low: #ec4647;
   --cell-high: #257de0;
+
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
@@ -45,6 +61,119 @@
   --series-6: #008a17;
   --series-7: #6a4ce2;
   --series-8: #ec4647;
-  --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+
   --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --text-s: 0.8125rem;
+  --text-m: 0.9375rem;
+  --text-l: 1.0625rem;
+  --text-xl: 1.75rem;
+
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2.5rem;
+  --radius: 4px;
+  --control: 2.125rem;
+  --quick: 120ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --surface: #17191c;
+    --page: #0e1012;
+    --tint: #1f2a3a;
+    --ink: #eceef1;
+    --ink-2: #a1a7b0;
+    --line: #2b2f35;
+    --line-strong: #4a505a;
+    --accent: #84b9f3;
+    --accent-hover: #b6d5f8;
+    --on-accent: #0b0b0b;
+    --bad-ink: #ff9b93;
+    --bad-tint: #3a1d1c;
+    --stage-IF: #0e3d7e;
+    --stage-F: #0f4a96;
+    --stage-ID: #1757ac;
+    --stage-EX: #2370cd;
+    --stage-MEM: #519ced;
+    --stage-WB: #b6d5f8;
+    --on-stage: #ffffff;
+    --on-stage-WB: #0b0b0b;
+    --cause-base: #338ced;
+    --cause-id-redirect: #e76624;
+    --cause-icache: #00a888;
+    --cause-load-use: #d28e05;
+    --cause-serialize: #e24d8b;
+    --cause-dcache: #0aac23;
+    --cause-muldiv: #9887ef;
+    --cause-mispredict: #eb6263;
+    --cause-startup: #7b818b;
+    --on-cause-base: #0b0b0b;
+    --on-cause-dcache: #0b0b0b;
+    --on-cause-muldiv: #0b0b0b;
+    --cell-empty: #2b2f35;
+    --cell-low: #eb6263;
+    --cell-high: #519ced;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+  }
+}
+
+/* The same values again, for readers who pick dark themselves. A test keeps the two in step. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: #17191c;
+  --page: #0e1012;
+  --tint: #1f2a3a;
+  --ink: #eceef1;
+  --ink-2: #a1a7b0;
+  --line: #2b2f35;
+  --line-strong: #4a505a;
+  --accent: #84b9f3;
+  --accent-hover: #b6d5f8;
+  --on-accent: #0b0b0b;
+  --bad-ink: #ff9b93;
+  --bad-tint: #3a1d1c;
+  --stage-IF: #0e3d7e;
+  --stage-F: #0f4a96;
+  --stage-ID: #1757ac;
+  --stage-EX: #2370cd;
+  --stage-MEM: #519ced;
+  --stage-WB: #b6d5f8;
+  --on-stage: #ffffff;
+  --on-stage-WB: #0b0b0b;
+  --cause-base: #338ced;
+  --cause-id-redirect: #e76624;
+  --cause-icache: #00a888;
+  --cause-load-use: #d28e05;
+  --cause-serialize: #e24d8b;
+  --cause-dcache: #0aac23;
+  --cause-muldiv: #9887ef;
+  --cause-mispredict: #eb6263;
+  --cause-startup: #7b818b;
+  --on-cause-base: #0b0b0b;
+  --on-cause-dcache: #0b0b0b;
+  --on-cause-muldiv: #0b0b0b;
+  --cell-empty: #2b2f35;
+  --cell-low: #eb6263;
+  --cell-high: #519ced;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
 }

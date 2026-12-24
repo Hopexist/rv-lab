@@ -6,7 +6,7 @@ import type { DiagramRow } from '../worker/session.ts'
 
 const ROW = 22
 const HEADER = 24
-const CELL = 26
+const WIDE_CELL = 26
 
 interface Props {
   rows: DiagramRow[]
@@ -40,7 +40,9 @@ export function Diagram(props: Props) {
   const count = Math.max(1, Math.floor((size.height - HEADER) / ROW))
   const total = lastSeq - firstSeq + 1
   const columns = useMemo(() => layOutColumns(rows), [rows])
-  const textWidth = size.width < 520 ? 124 : 216
+  const narrow = size.width < 520
+  const textWidth = narrow ? 156 : 216
+  const cell = narrow ? 20 : WIDE_CELL
 
   useEffect(() => {
     const element = scroller.current
@@ -82,8 +84,8 @@ export function Diagram(props: Props) {
     element.width = size.width * ratio
     element.height = size.height * ratio
     context.scale(ratio, ratio)
-    draw(context, { rows, columns, size, textWidth, now, selected, hovered })
-  }, [rows, columns, size, textWidth, now, selected, hovered, theme])
+    draw(context, { rows, columns, size, textWidth, cell, now, selected, hovered })
+  }, [rows, columns, size, textWidth, cell, now, selected, hovered, theme])
 
   const rowAt = (event: MouseEvent) => {
     const box = canvas.current?.getBoundingClientRect()
@@ -93,7 +95,7 @@ export function Diagram(props: Props) {
     const row = rowAt(event)
     const box = canvas.current?.getBoundingClientRect()
     if (!row || !box) return
-    const column = columns[Math.floor((event.clientX - box.left - textWidth) / CELL)]
+    const column = columns[Math.floor((event.clientX - box.left - textWidth) / cell)]
     const inside = column && column.cycle >= row.start && column.cycle < row.start + row.cells.length
     onSelect({ seq: row.seq, cycle: inside ? column.cycle : tellingCycle(row) })
   }
@@ -138,12 +140,13 @@ interface Picture {
   columns: Column[]
   size: { width: number; height: number }
   textWidth: number
+  cell: number
   now: number
   selected: Selection | null
   hovered: number | null
 }
 
-function draw(c: CanvasRenderingContext2D, { rows, columns, size, textWidth, now, selected, hovered }: Picture): void {
+function draw(c: CanvasRenderingContext2D, { rows, columns, size, textWidth, cell: CELL, now, selected, hovered }: Picture): void {
   const style = getComputedStyle(document.documentElement)
   const token = (name: string) => style.getPropertyValue(name).trim()
   const [surface, ink, ink2, line, tint] = ['--surface', '--ink', '--ink-2', '--line', '--tint'].map(token) as [string, string, string, string, string]
@@ -186,7 +189,7 @@ function draw(c: CanvasRenderingContext2D, { rows, columns, size, textWidth, now
       c.fillRect(0, top, size.width, ROW)
     }
     c.textAlign = 'left'
-    c.font = `${active ? '600 ' : ''}12px ${mono}`
+    c.font = `${active ? '600 ' : ''}${CELL < WIDE_CELL ? 10 : 12}px ${mono}`
     c.fillStyle = row.end === 'squashed' ? ink2 : ink
     c.save()
     c.beginPath()
@@ -197,7 +200,7 @@ function draw(c: CanvasRenderingContext2D, { rows, columns, size, textWidth, now
     c.restore()
 
     c.textAlign = 'center'
-    c.font = `600 10px ${mono}`
+    c.font = `600 ${CELL < WIDE_CELL ? 8 : 10}px ${mono}`
     row.cells.forEach((stage, i) => {
       const column = index.get(row.start + i)
       if (column === undefined || column >= shown) return
@@ -208,7 +211,7 @@ function draw(c: CanvasRenderingContext2D, { rows, columns, size, textWidth, now
       c.beginPath()
       c.roundRect(left, top + 2, CELL - 2, height, 2)
       c.fill()
-      c.fillStyle = cause ? token(`--on-cause-${cause}`) : token(stage === 'MEM' || stage === 'WB' ? '--on-stage-dark' : '--on-stage')
+      c.fillStyle = cause ? token(`--on-cause-${cause}`) : token(stage === 'MEM' || stage === 'WB' ? `--on-stage-${stage}` : '--on-stage')
       const label = cause ? infoOf(cause).mark : stage
       c.fillText(folded ? '···' : label, x(column) + CELL / 2, top + ROW / 2 + 0.5)
       if (selected?.seq === row.seq && place(selected.cycle) === column) {
