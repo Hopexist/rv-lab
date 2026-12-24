@@ -107,6 +107,7 @@ describe('pseudo-instructions', () => {
     ['ret', ['jalr zero, 0(ra)']],
     ['fence', ['fence iorw, iorw']],
     ['csrr a0, mcause', ['csrrs a0, mcause, zero']],
+    ['rdcycle a0', ['csrrs a0, cycle, zero']],
     ['csrw mtvec, a0', ['csrrw zero, mtvec, a0']],
     ['csrs mstatus, a0', ['csrrs zero, mstatus, a0']],
     ['csrc 0x300, a0', ['csrrc zero, mstatus, a0']],

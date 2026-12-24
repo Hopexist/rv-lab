@@ -156,6 +156,7 @@ const PSEUDO: Record<string, [number, (a: Token, b: Token, c: Token) => Expansio
   tail: [1, (to) => [['jal', 'zero', to]]],
   jr: [1, (rs) => [['jalr', 'zero', rs, '0']]],
   csrr: [2, (rd, csr) => [['csrrs', rd, csr, 'zero']]],
+  rdcycle: [1, (rd) => [['csrrs', rd, 'cycle', 'zero']]],
   csrw: [2, (csr, rs) => [['csrrw', 'zero', csr, rs]]],
   csrs: [2, (csr, rs) => [['csrrs', 'zero', csr, rs]]],
   csrc: [2, (csr, rs) => [['csrrc', 'zero', csr, rs]]],

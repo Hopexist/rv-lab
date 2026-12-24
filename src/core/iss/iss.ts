@@ -1,21 +1,9 @@
+import { newCommit, unhandledTrap, type Halt } from '../commit.ts'
 import { alu, branchTaken } from '../isa/alu.ts'
-import { Cause, CsrFile, csrUpdate } from '../isa/csr.ts'
+import { Cause, CsrFile } from '../isa/csr.ts'
 import { decode, newDecoded } from '../isa/decode.ts'
-import { hex32 } from '../isa/disasm.ts'
 import { Op } from '../isa/ops.ts'
 import type { Memory } from '../memory.ts'
-
-export type Halt = { kind: 'exit'; code: number } | { kind: 'error'; pc: number; reason: string }
-
-/** What the last committed instruction did. `rd` is 0 when no register was written, `memSize` when no store happened. */
-export interface Commit {
-  pc: number
-  rd: number
-  value: number
-  memSize: number
-  memAddr: number
-  memValue: number
-}
 
 /** Functional simulator: one instruction per step, no timing. The reference the pipeline is checked against. */
 export class Iss {
@@ -24,11 +12,12 @@ export class Iss {
   readonly memory: Memory
   /** Address of the next instruction, unsigned. */
   pc: number
-  /** Committed instructions. */
+  /** Retired instructions. Trapping ones are counted in `traps` instead. */
   instret = 0
+  traps = 0
   halt: Halt | null = null
   /** Overwritten by every step. */
-  readonly commit: Commit = { pc: 0, rd: 0, value: 0, memSize: 0, memAddr: 0, memValue: 0 }
+  readonly commit = newCommit()
   private readonly decoded = newDecoded()
   private readonly tohost: number | undefined
 
@@ -37,22 +26,23 @@ export class Iss {
     this.memory = memory
     this.pc = entry >>> 0
     this.tohost = tohost
+    this.csrs.cycle = 1 // one step per cycle, unless the owner sets it
   }
 
-  /** Runs until the program halts or `limit` more instructions commit; null means the limit was reached. */
+  /** Runs until the program halts or `limit` more steps pass; null means the limit was reached. */
   run(limit: number): Halt | null {
     for (let i = 0; i < limit && !this.halt; i++) this.step()
     return this.halt
   }
 
   /**
-   * Commits one instruction. A trap commits with no writes and goes to the handler; if the program
-   * never set one, it sets `halt` instead and does not commit. Does nothing once halted.
+   * Runs one instruction. A trap goes to the handler; if the program never set one, it sets `halt`
+   * instead and leaves everything else alone. Does nothing once halted.
    */
   step(): void {
     if (this.halt) return
     const { regs, memory, csrs, pc } = this
-    const { op, rd, rs1, rs2, imm, csr, word } = decode(memory.load32(pc), this.decoded)
+    const { op, rd, rs1, rs2, imm } = decode(memory.load32(pc), this.decoded)
     const a = regs[rs1] as number
     const b = regs[rs2] as number
     let next = (pc + 4) >>> 0
@@ -63,7 +53,7 @@ export class Iss {
 
     switch (op) {
       case Op.ILLEGAL:
-        return this.trap(Cause.ILLEGAL, `illegal instruction ${hex32(word)}`)
+        return this.trap(Cause.ILLEGAL, next)
       case Op.LUI:
         value = imm
         break
@@ -112,12 +102,12 @@ export class Iss {
         break
       case Op.ECALL:
         if (csrs.hasHandler || regs[17] !== 93) {
-          return this.trap(Cause.MACHINE_ECALL, `ECALL with a7 = ${regs[17]}, and no trap handler is set`)
+          return this.trap(Cause.MACHINE_ECALL, next)
         }
         this.halt = { kind: 'exit', code: regs[10] as number }
         break
       case Op.EBREAK:
-        return this.trap(Cause.BREAKPOINT, 'EBREAK, and no trap handler is set')
+        return this.trap(Cause.BREAKPOINT, next)
       case Op.FENCE_I: // fetches always read memory, so there is nothing to flush
         break
       case Op.MRET:
@@ -125,12 +115,9 @@ export class Iss {
         break
       case Op.CSRRW: case Op.CSRRS: case Op.CSRRC:
       case Op.CSRRWI: case Op.CSRRSI: case Op.CSRRCI: {
-        const immediate = op >= Op.CSRRWI
-        // Set and clear with x0 or 0 only read, which is what makes read-only CSRs readable.
-        const writes = op === Op.CSRRW || op === Op.CSRRWI || (immediate ? imm : rs1) !== 0
-        if (!csrs.allows(csr, writes)) return this.trap(Cause.ILLEGAL, `illegal instruction ${hex32(word)}`)
-        value = csrs.read(csr)
-        if (writes) csrs.write(csr, csrUpdate(op, value, immediate ? imm : a))
+        const old = csrs.execute(this.decoded, a)
+        if (old === undefined) return this.trap(Cause.ILLEGAL, next)
+        value = old
         break
       }
       case Op.ADD: case Op.SUB: case Op.SLL: case Op.SLT: case Op.SLTU:
@@ -143,7 +130,7 @@ export class Iss {
         value = alu(op, a, imm)
     }
 
-    if (next & 3) return this.trap(Cause.MISALIGNED_FETCH, `jump to misaligned address ${hex32(next)}`)
+    if (next & 3) return this.trap(Cause.MISALIGNED_FETCH, next)
 
     if (memSize) {
       memAddr = (a + imm) >>> 0
@@ -154,10 +141,13 @@ export class Iss {
     }
     if (rd) regs[rd] = value
 
-    this.retire(next, rd, rd ? value : 0, memSize, memAddr, memValue)
+    this.instret++
+    this.finish(next, rd, rd ? value : 0, memSize, memAddr, memValue, false)
   }
 
-  private retire(next: number, rd: number, value: number, memSize: number, memAddr: number, memValue: number): void {
+  private finish(
+    next: number, rd: number, value: number, memSize: number, memAddr: number, memValue: number, trap: boolean,
+  ): void {
     const { commit } = this
     commit.pc = this.pc
     commit.rd = rd
@@ -165,13 +155,17 @@ export class Iss {
     commit.memSize = memSize
     commit.memAddr = memAddr
     commit.memValue = memValue
+    commit.trap = trap
     this.pc = next
-    this.instret++
+    this.csrs.cycle++
   }
 
-  /** `reason` is only shown when there is no handler. */
-  private trap(cause: Cause, reason: string): void {
-    if (this.csrs.hasHandler) this.retire(this.csrs.trap(cause, this.pc), 0, 0, 0, 0, 0)
-    else this.halt = { kind: 'error', pc: this.pc, reason }
+  private trap(cause: Cause, target: number): void {
+    if (!this.csrs.hasHandler) {
+      this.halt = unhandledTrap(cause, this.pc, this.decoded, target, this.regs[17] as number)
+      return
+    }
+    this.traps++
+    this.finish(this.csrs.trap(cause, this.pc), 0, 0, 0, 0, 0, true)
   }
 }
