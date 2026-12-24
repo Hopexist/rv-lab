@@ -149,6 +149,8 @@ describe('explanations', () => {
 
   test('slow arithmetic and cache misses', () => {
     expect(ask('div t0, t1, t2\nnop\nli a7, 93\necall', 1, 20)).toMatch(/^div t0, t1, t2 needs several cycles in EX/)
+    // The first cycle of the wait, when only MEM holds the bubble yet.
+    expect(ask('div t0, t1, t2\nnop\nli a7, 93\necall', 1, 4)).toMatch(/^div t0, t1, t2 needs several cycles in EX/)
     expect(ask('div t0, t1, t2\nnop\nli a7, 93\necall', 2, 20)).toMatch(/^addi zero.* waits because div/)
     const cold = { ...defaultConfig, caches: defaultCaches }
     expect(ask('li a7, 93\necall', 1, 50, cold)).toMatch(/^addi a7, zero, 93 missed in the instruction cache/)
