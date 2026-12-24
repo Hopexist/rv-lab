@@ -86,7 +86,7 @@ export function Lab() {
         : [],
       byBudget: kinds.map((kind) => series(kind, BUDGETS.map((b) => ({ x: `${b / 1024} KiB`, y: mpki(atBudget(kind).filter((r) => r.budgetBytes === b)) })))),
       byDepth: kinds.map((kind) => series(kind, DEPTHS.map((f) => ({ x: String(f), y: ipc(here(results.depth).filter((r) => r.predictor === kind && r.frontEndDepth === f)) })))),
-      stacks: here(results.stacks).filter((r) => chosen.includes(r.predictor)).map((r) => ({
+      stacks: here(results.stacks).filter((r) => chosen.includes(r.predictor)).sort((a, b) => a.kernel.localeCompare(b.kernel)).map((r) => ({
         name: `${r.kernel}, ${PREDICTOR_NAMES[r.predictor]}`,
         parts: CAUSE_INFO.map(({ cause, label }) => ({ name: label, color: causeColor(cause), value: (r[`cycles:${cause as CpiCause}`] ?? 0) / r.instructions })),
       })),

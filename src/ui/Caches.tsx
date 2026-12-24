@@ -3,7 +3,7 @@ import type { CacheView, View } from '../worker/session.ts'
 import { Grid, tokens } from './Grid.tsx'
 import { count, hex, percent } from './names.ts'
 
-const STATES = ['empty', 'clean', 'dirty (newer than memory)']
+const STATES = ['empty', 'clean', 'dirty']
 
 export function Caches({ view, theme, onTurnOn }: { view: View; theme: string; onTurnOn: () => void }) {
   if (!view.caches.length) {
@@ -15,7 +15,19 @@ export function Caches({ view, theme, onTurnOn }: { view: View; theme: string; o
       </section>
     )
   }
-  return <div className="caches">{view.caches.map((cache) => <CachePanel key={cache.name} cache={cache} theme={theme} />)}</div>
+  const key = [
+    ['--cell-empty', 'Empty'], ['--stage-ID', 'Clean'], ['--stage-WB', 'Dirty: newer than memory'],
+    ['--cause-base', 'Last access, a hit'], ['--cause-mispredict', 'Last access, a miss'],
+  ]
+  return (
+    <div className="caches">
+      <div>
+        <p>Each column is a set and each square one line. Choose a square to see what it holds, or step the program to watch lines come and go.</p>
+        <ul className="legend">{key.map(([color, name]) => <li key={name}><i className="key" style={{ background: `var(${color})` }} />{name}</li>)}</ul>
+      </div>
+      {view.caches.map((cache) => <CachePanel key={cache.name} cache={cache} theme={theme} />)}
+    </div>
+  )
 }
 
 function CachePanel({ cache, theme }: { cache: CacheView; theme: string }) {

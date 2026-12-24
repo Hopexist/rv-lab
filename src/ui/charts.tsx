@@ -114,14 +114,14 @@ export function Stacks({ title, note, unit, bars }: { title: string; note: strin
   return (
     <section className="chart" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
-      <p className="facts">{note} Each bar is scaled to its own total, shown on the right in {unit}.</p>
+      <p className="facts">{note} Each bar is scaled to its own total, shown on the right in {unit}. Parts under 0.4% are only in the table.</p>
       <Legend items={parts} />
       <div className="bars">
         {bars.map((b) => (
           <div key={b.name} className="bar-group stacked">
             <span className="bar-name">{b.name}</span>
             <div className="stack">
-              {b.parts.filter((p) => p.value > 0).map((p) => (
+              {b.parts.filter((p) => p.value > 0.004 * total(b)).map((p) => (
                 <i key={p.name} title={`${b.name}. ${p.name}: ${p.value.toFixed(3)} ${unit}`} style={{ flexGrow: p.value, background: p.color }} />
               ))}
             </div>

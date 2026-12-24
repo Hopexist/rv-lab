@@ -35,7 +35,7 @@ export const SITE_MAX_CYCLES = 20_000_000
 export const siteConfig: MachineConfig = {
   ...defaultConfig,
   frontEndDepth: 2,
-  predictor: { kind: 'gshare', bytes: 4096 },
+  predictor: { kind: 'bimodal', bytes: 4096 },
   btb: { entries: 512, ways: 4 },
   ras: 16,
   maxCycles: SITE_MAX_CYCLES,

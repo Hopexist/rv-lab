@@ -20,4 +20,10 @@ export const REGISTER_NAMES = [
 
 export const hex = (n: number, digits = 8) => (n >>> 0).toString(16).padStart(digits, '0')
 export const count = (n: number) => n.toLocaleString('en-US')
-export const percent = (part: number, whole: number) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : '–')
+export function percent(part: number, whole: number): string {
+  if (!whole) return '–'
+  // Do not round "nearly all" up to all, or "hardly any" down to none.
+  if (part < whole && part / whole >= 0.9995) return '>99.9%'
+  if (part > 0 && part / whole < 0.0005) return '<0.1%'
+  return `${((100 * part) / whole).toFixed(1)}%`
+}

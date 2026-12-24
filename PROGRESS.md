@@ -71,3 +71,32 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 - The site stops a program at 20 million cycles, so an endless loop ends. A share link cannot raise that.
 - Long waits, such as a 100-cycle miss, are folded into one diagram column marked `+98`, so the picture stays readable.
 - The site is about 2 to 5 times slower than the CLI because it records history. The slowest kernel, `linked-list` with real caches, takes about 5 seconds.
+
+## Phase 7: Design
+
+**Gate**
+- First visit: the example is already run, and the first screen opens on a mispredict with its reason in a sentence. No click is needed.
+- Scrolling a 164,618-cycle run (`matmul`), 300 frames in headless Edge on the development machine: median 9 ms per frame, worst 35 ms, no task over 50 ms, both at wheel speed and dragging from end to end.
+- Keyboard: every shortcut and the arrow keys in the diagram were exercised with key events in the browser.
+- Contrast: a unit test computes it for every text and background pair in `tokens.css`, light and dark, and requires 4.5:1. It also keeps the two copies of the dark theme identical.
+- 390 px: no sideways page scroll on any of the four screens. No console errors in a clean browser.
+- Reduced motion: all transitions are switched off by one rule in `app.css`. Checked by reading, not in a browser with the setting on.
+- 6 planted bugs (contrast, dark theme, rounding) were all caught. Layout and React wiring have no automated tests; they were checked by eye at 1440, 1024 and 390 px.
+
+**Walkthrough: problems found and fixed**
+1. Nothing pointed a newcomer at a mispredict. The page now opens on one.
+2. After an assembly error the page still said "Finished with exit code 0". It now says that the program did not assemble, and the buttons that act on a program are off.
+3. The example used gshare, which mispredicted 11 of its 16 branches while warming up. It now uses the 2-bit predictor, which is easier to follow.
+4. A 99.996% hit rate was shown as 100.0%.
+5. Cache colors had no key.
+6. On a phone the diagram cut off most instruction names.
+7. The predictor screen's left column stretched to match the table beside it.
+8. "Not known yet, or on a wrong path" was hard to read. It now says "never finished".
+9. The cycle breakdown chart grouped bars by predictor, so one kernel's bars were far apart.
+10. Tiny slivers in that chart looked like borders. Parts under 0.4% are now only in its table.
+
+**Decisions**
+- The plan asks for three directions to choose from. Nobody was there to choose, so one was built: a timing sheet, where blue is progress and any other hue is a lost cycle. The `/design` routes were never made.
+- The `frontend-design` and `playwright` plugins were not installed. The app's own browser and a headless Edge were used instead.
+- System fonts only, so the site loads nothing from elsewhere.
+- The theme follows the system unless the reader picks one.
