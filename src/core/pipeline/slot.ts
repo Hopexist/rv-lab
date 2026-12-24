@@ -1,4 +1,5 @@
 import { newDecoded } from '../isa/decode.ts'
+import { Kind } from '../predictor/targets.ts'
 import { Bubble } from './causes.ts'
 
 /**
@@ -16,6 +17,20 @@ export class Slot {
   word = 0
   /** Where fetch went after this instruction. */
   predictedNext = 0
+
+  /** Position in the program's execution, if everything older really executes. */
+  ordinal = 0
+  /** What the front end takes this instruction for. */
+  kind: Kind = Kind.NONE
+  /** Branch direction: -1 until predicted, then 0 or 1, corrected when it resolves. */
+  guess = -1
+  taken = false
+  mispredicted = false
+  /** The global history its prediction was made with. */
+  historyLo = 0
+  historyHi = 0
+  /** See DirectionPredictor.lookup. */
+  lookup = 0
 
   decoded = false
   readonly d = newDecoded()
@@ -53,6 +68,14 @@ export class Slot {
     this.pc = pc
     this.word = word
     this.predictedNext = (pc + 4) >>> 0
+    this.ordinal = 0
+    this.kind = Kind.NONE
+    this.guess = -1
+    this.taken = false
+    this.mispredicted = false
+    this.historyLo = 0
+    this.historyHi = 0
+    this.lookup = 0
     this.decoded = false
     this.a = 0
     this.b = 0

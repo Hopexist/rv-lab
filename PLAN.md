@@ -78,10 +78,12 @@ Penalties add up. A stall freezes every stage behind it, and an instruction reso
 ### 2.4 Prediction
 
 - IF looks up the BTB. On a hit it uses the stored type: the direction predictor for conditional branches, the RAS for returns, the stored target otherwise.
-- On a BTB miss, fetch continues at PC + 4. ID can redirect once it has decoded the instruction.
+- On a BTB miss, fetch continues at PC + 4. ID can redirect once it has decoded the instruction: to a `JAL` target, to a branch target if the direction predictor says taken, or to the RAS address for a return. Each costs 1 + F.
+- The BTB stores branches when they are taken, and all jumps.
 - Predictor tables update when the branch resolves in EX.
 - Global history updates speculatively, in IF on a BTB hit and in ID on a miss. Each branch carries a checkpoint; a redirect restores it and shifts in the real outcome. The RAS is repaired the same way.
-- **Ideal BTB** mode removes target misses, so direction predictors can be compared on their own.
+- **Ideal BTB** mode removes target misses, so direction predictors can be compared on their own. Targets of register jumps come from an ISS trace.
+- **Perfect** prediction takes both directions and targets from an ISS trace, so it never mispredicts and never redirects.
 
 ### 2.5 CPI stack
 
@@ -121,7 +123,7 @@ Ideal caches, always-not-taken predictor, no BTB. `ecall` is the halting kind; t
 | TAGE-lite (base plus 4 tagged tables) | Geometric history lengths |
 | Perfect (from an ISS trace) | Upper bound, not a real design |
 
-All implement one interface and report their exact storage in bits. **Compare predictors at equal storage budgets** (1, 4, 16 and 64 KiB), counting histories, tags and counters. Otherwise the comparison only shows that bigger tables win.
+All implement one interface and report their exact storage in bits. **Compare predictors at equal storage budgets** (1, 4, 16 and 64 KiB), counting histories, tags and counters. Registers that do not grow with the budget (a global history of at most 64 bits, TAGE's 18-bit timer) may sit on top of a full table. Otherwise the comparison only shows that bigger tables win.
 
 ### 3.2 Workloads
 

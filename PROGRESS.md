@@ -32,3 +32,24 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 - L2 is neither inclusive nor exclusive: an L2 eviction leaves L1 alone, and a dirty L1 line that is no longer in L2 goes straight to the write buffer.
 - With ideal caches there are no lines, so line-crossing accesses cost nothing extra.
 - When a D-miss is stalling the pipeline, cycles are charged to `dcache` even if an I-miss is also waiting.
+
+## Phase 5: Predictors
+
+**Gate**
+- 10-iteration loop, visited many times: 1-bit settles at 2 mispredicts per visit, 2-bit at 1, local history at 0. Checked on the predictors alone and in the pipeline at F = 0 and 10.
+- Perfect prediction gives zero mispredicts and zero redirects on all 51 official tests.
+- Architectural state is identical for every predictor: 51 of 51 official tests in lockstep for each of the 10 predictors with 3 BTB setups, and 6,000 more random programs over mixed predictors, BTBs, return stacks, depths and caches.
+- Storage in bits matches hand calculations.
+- Speculative state: every retired branch was predicted with exactly the outcomes of the branches before it, on a recursive program and on random programs.
+- 13 planted bugs: the first version of the tests missed 4. Tests were added for them (dense random branches, the tournament's chooser, when a branch enters the BTB), and all 13 are now caught.
+
+**Fixed during the phase**
+- With a deep front end the local predictor trained a different counter from the one it had consulted, because its history had moved on. The consulted index now travels with the branch.
+
+**Decisions**
+- Speculative history is not a register that gets repaired. It is computed as retired outcomes plus the branches still in the pipeline, in program order, so it cannot go wrong after a squash.
+- Local histories update when branches resolve, as PLAN.md says for tables; only global history is speculative.
+- "Perfect" covers `JALR` targets as well as directions. This settles the question left open in Phase 1.
+- A return that misses the BTB is redirected from ID with the RAS address, at 1 + F.
+- A branch whose target is the next instruction cannot be mispredicted in the timing sense: either guess fetches the right path.
+- Budgets: tables fit the budget exactly or stay under it; global history registers sit on top (at most 82 extra bits).
