@@ -5,7 +5,7 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 ## Phase 3: Pipeline
 
 **Gate**
-- All 7 golden-cycle tests in 2.6 that use ideal caches pass, plus 19 more derived by hand from table 2.1.
+- All 7 golden-cycle tests in 2.6 that use ideal caches pass, plus 17 more derived by hand from table 2.1.
 - 51 of 51 official tests pass in lockstep with the ISS, at F = 0, 1 and 15.
 - 10,000 random programs match the ISS with no mismatch at each of F = 0, 3 and 10.
 - 11 bugs planted one at a time (forwarding, hazards, squashing, latencies, accounting) were all caught.
