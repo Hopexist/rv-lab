@@ -23,7 +23,7 @@ export function Stages({ view, listing }: { view: View; listing: Listing | null 
 }
 
 /** What the cells of the diagram mean. */
-export function DiagramKey() {
+export function DiagramKey({ tip }: { tip: boolean }) {
   return (
     <div className="diagram-key">
       <ul className="legend" aria-label="Stages of the pipeline">
@@ -31,7 +31,7 @@ export function DiagramKey() {
         {Object.entries(STAGE_NAMES).map(([name, meaning]) => (
           <li key={name}><i className="key stage" data-stage={name}>{name}</i>{meaning}{name === 'IF' && ', and F1 up while it goes on'}</li>
         ))}
-        <li className="tip">Choose any cell to have it explained.</li>
+        {tip && <li className="tip">Choose any cell to have it explained.</li>}
       </ul>
       <ul className="legend" aria-label="Reasons for lost cycles">
         <li>Lost cycles:</li>

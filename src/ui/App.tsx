@@ -113,7 +113,7 @@ export function App({ desk: given }: { desk?: Desk }) {
               <button type="button" onClick={() => { desk.move({ type: 'back', cycles: 1 }) }} disabled={broken || !view?.cycle}>Step back</button>
               <button type="button" onClick={() => { desk.move({ type: 'step', cycles: 1 }) }} disabled={broken || finished}>Step</button>
               <button type="button" onClick={() => { desk.move({ type: 'reset' }) }} disabled={broken}>Reset</button>
-              {tab === 'Pipeline' && <button type="button" onClick={desk.nextMispredict} disabled={broken}>Next mispredict</button>}
+              <button type="button" onClick={desk.nextMispredict} disabled={broken}>Next mispredict</button>
               {view && (
                 <label className="timeline">
                   <span>Cycle <output>{count(view.cycle)}</output> of {count(view.maxCycle)}</span>
@@ -134,10 +134,10 @@ export function App({ desk: given }: { desk?: Desk }) {
                   onWindow={(first, rows) => { desk.look({ first, count: rows }) }}>
                   <p className="explanation" aria-live="polite">
                     {explanation?.map(({ code, text }, i) => (code ? <code key={i}>{text}</code> : text))
-                      ?? 'Choose any cell to see what happened in that cycle, or press Next mispredict.'}
+                      ?? (broken ? 'Fix the program and run it to have cycles explained again.' : 'Choose any cell to see what happened in that cycle, or press Next mispredict.')}
                   </p>
                 </Diagram>
-                <DiagramKey />
+                <DiagramKey tip={!broken} />
                 <CpiStack view={view} />
                 <div className="below">
                   <Program listing={listing} source={source} diagnostics={edited ? [] : diagnostics} edited={edited} open={editing || edited || broken} focus={editing}

@@ -91,6 +91,11 @@ export class Desk {
     } else if (update.type === 'found') {
       const asked = this.greeting !== 'asked'
       this.greeting = null
+      if (update.selection && asked && this.state.tab !== 'Benchmarks') {
+        // The answer is on the Pipeline screen, so this program has to stay when the reader is taken there.
+        this.parked = null
+        this.set({ tab: 'Pipeline' })
+      }
       if (update.selection) this.watch({ selected: update.selection, ...(asked && { message: '' }) })
       else if (asked) this.set({ message: 'No mispredicts so far. Run further, or try a program with less regular branches.' })
     } else {

@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
+import { defaultCaches } from '../../src/core/index.ts'
 import { latestAccess, markOf } from '../../src/ui/access.ts'
 import { App } from '../../src/ui/App.tsx'
 import { CACHE_TOUR, Desk, SMALL_CACHES } from '../../src/ui/desk.ts'
@@ -59,6 +60,9 @@ describe('an assembly error', () => {
     expect(desk.get().diagnostics[0]).toMatchObject({ line: 2 })
     expect(text()).toContain('Line 2 does not assemble')
     expect(text()).toContain('Go to line 2')
+    // Nothing on screen may ask for something that cannot work now.
+    expect(text()).toContain('Fix the program and run it')
+    expect(text()).not.toContain('Choose any cell')
     expect(view().cycle).toBe(97)
     expect(desk.get().listing?.lines).toHaveLength(PROGRAMS.get(EXAMPLE)?.trimEnd().split('\n').length as number)
 
@@ -186,6 +190,35 @@ describe('the Caches screen', () => {
     settle()
     expect(view().caches.some((c) => c.state.includes(2))).toBe(false)
     expect(text()).not.toContain('Dirty')
+  })
+
+  test('Next mispredict leads to the Pipeline screen and keeps the program it was asked about', () => {
+    const { desk, settle, text } = open()
+    desk.open('Caches')
+    settle()
+    expect(text()).toContain('>Next mispredict<')
+    desk.nextMispredict()
+    settle()
+    expect(desk.get()).toMatchObject({ tab: 'Pipeline', program: CACHE_TOUR.program, config: { caches: SMALL_CACHES } })
+    expect(desk.get().sim?.explanation).toContain('was mispredicted')
+    desk.open('Predictors')
+    settle()
+    expect(desk.get().program).toBe(CACHE_TOUR.program)
+  })
+
+  test('never shows the old caches as the result of a new size', () => {
+    const { desk, settle } = open()
+    desk.open('Caches')
+    settle()
+    desk.showMemory(0x80100040) // Leaves news of the old run on its way.
+    desk.configure({ ...desk.get().config, caches: defaultCaches })
+    const shown = new Set<number | undefined>()
+    desk.subscribe(() => {
+      const { seeking, sim } = desk.get()
+      if (seeking === null) shown.add(sim?.view.caches[0]?.lineBytes)
+    })
+    settle()
+    expect([...shown]).toEqual([64])
   })
 
   test('keeps the reader’s own program, and settings changed while there', () => {
