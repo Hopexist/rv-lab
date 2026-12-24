@@ -3,7 +3,7 @@ import { useState, useSyncExternalStore } from 'react'
 const THEMES = ['auto', 'light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
 const KEY = 'rv-lab-theme'
-const system = matchMedia('(prefers-color-scheme: dark)')
+const systemTheme = () => matchMedia('(prefers-color-scheme: dark)')
 
 function apply(theme: Theme): Theme {
   if (theme === 'auto') delete document.documentElement.dataset['theme']
@@ -19,17 +19,20 @@ function saved(): Theme {
   }
 }
 
-const initial = apply(saved())
+/** Call before the first render, so the page never flashes the wrong theme. */
+export const applySavedTheme = () => { apply(saved()) }
 
 /** `palette` changes whenever the colors on screen do, so canvases know when to draw again. */
 export function useTheme() {
-  const [theme, setTheme] = useState(initial)
+  const [theme, setTheme] = useState(saved)
   const systemDark = useSyncExternalStore(
     (changed) => {
+      const system = systemTheme()
       system.addEventListener('change', changed)
       return () => { system.removeEventListener('change', changed) }
     },
-    () => system.matches,
+    () => systemTheme().matches,
+    () => false,
   )
   const next = () => {
     const chosen = apply(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length] as Theme)

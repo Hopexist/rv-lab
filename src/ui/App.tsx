@@ -12,7 +12,7 @@ import { count } from './names.ts'
 import { Predictors } from './Predictors.tsx'
 import { EXAMPLE, PROGRAMS } from './programs.ts'
 import { Settings } from './Settings.tsx'
-import { decodeShare, encodeShare, siteConfig } from './share.ts'
+import { encodeShare, siteConfig, type Shared } from './share.ts'
 import { useSimulator } from './useSimulator.ts'
 import { useTheme } from './useTheme.ts'
 
@@ -24,9 +24,8 @@ const SHORTCUTS = [
   ['M', 'Next mispredict'], ['R', 'Back to the start'], ['?', 'Show or hide this list'],
 ] as const
 
-const shared = decodeShare(location.hash.slice(1))
-
-export function App() {
+/** `shared` is the program and settings from a link, if the page was opened with one. */
+export function App({ shared = null }: { shared?: Shared | null }) {
   const { state, found, diagnostics, failure, send, load, watch } = useSimulator()
   const { theme, palette, next: nextTheme } = useTheme()
   const [tab, setTab] = useState<Tab>('Pipeline')
@@ -56,7 +55,7 @@ export function App() {
   useEffect(() => {
     load(shared?.source ?? (PROGRAMS.get(EXAMPLE) as string), shared?.config ?? siteConfig)
     send({ type: 'run' })
-  }, [load, send])
+  }, [load, send, shared])
   useEffect(() => { watch({ diagram, memory, selected }) }, [watch, diagram, memory, selected])
 
   const [answered, setAnswered] = useState(found)
