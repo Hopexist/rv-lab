@@ -31,8 +31,9 @@ export class Cache {
   /** Where the last access or fill landed, and what the last fill pushed out (-1 for nothing). For the UI and tests. */
   lastWay = -1
   lastEvicted = -1
-  /** The line last accessed. */
+  /** The line last accessed, and whether it was there. */
   lastLine = -1
+  lastHit = false
 
   private readonly policy: CacheConfig['replacement']
   private readonly setMask: number
@@ -71,6 +72,7 @@ export class Cache {
       this.classifyMiss(line)
     }
     this.lastWay = way
+    this.lastHit = way >= 0
     this.trackUse(line)
     return way >= 0
   }
