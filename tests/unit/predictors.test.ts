@@ -108,6 +108,25 @@ test('the tournament follows whichever half is right for each branch', () => {
   expect(both[1]).toBeLessThan(0.35)
 })
 
+test('TAGE branches that clash in one table spread out to longer histories', () => {
+  // Loops of 3, 5 and 7 iterations. The exits of the first and last share an entry of the 5-branch table at 4 KiB.
+  const p = createPredictor('tage', 4 * KIB)
+  let [lo, hi, misses] = [0, 0, 0]
+  const step = (pc: number, taken: boolean, count: boolean) => {
+    if (p.predict(pc, lo, hi, true) !== taken && count) misses++
+    p.update(pc, lo, hi, taken)
+    hi = (hi << 1) | (lo >>> 31)
+    lo = (lo << 1) | (taken ? 1 : 0)
+  }
+  for (let visit = 0; visit < 2_500; visit++) {
+    for (const [pc, n] of [[0x80000018, 3], [0x80000028, 5], [0x80000038, 7]] as const) {
+      for (let i = 1; i <= n; i++) step(pc, i < n, visit >= 2_000)
+    }
+    step(0x8000003c, true, visit >= 2_000)
+  }
+  expect(misses).toBeLessThan(25) // 1,500 exits
+})
+
 describe('storage', () => {
   test.each<[PredictorKind, number, number]>([
     // kind, budget in KiB, bits worked out by hand

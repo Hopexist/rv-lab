@@ -53,3 +53,4 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 - A return that misses the BTB is redirected from ID with the RAS address, at 1 + F.
 - A branch whose target is the next instruction cannot be mispredicted in the timing sense: either guess fetches the right path.
 - Budgets: tables fit the budget exactly or stay under it; global history registers sit on top (at most 82 extra bits).
+- Found while preparing Phase 6: TAGE-lite always claimed the first free table, so two branches could evict each other from one entry for ever (2 mispredicts per visit on the short-loops kernel, where gshare had almost none). It now passes over the first free table a quarter of the time, chosen by a hash of its timer, in the spirit of published TAGE designs, which also randomise this choice. Storage is unchanged. This was changed after seeing a benchmark kernel, so treat TAGE's result on `short-loops` with that in mind.

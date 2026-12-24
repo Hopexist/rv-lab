@@ -345,16 +345,22 @@ class TageLite implements DirectionPredictor {
       if (taken ? c < 7 : c > 0) counter[at] = taken ? c + 1 : c - 1
     }
     if (guess !== taken) {
-      // Claim an entry with a longer history, or make the ones in the way easier to claim next time.
-      let claimed = false
-      for (let t = provider + 1; t < TAGE_LENGTHS.length && !claimed; t++) {
-        const at = this.slot(t, pc, lo, hi)
-        if (useful[at] !== 0) continue
-        tag[at] = this.tagFor(t, pc, lo, hi)
-        counter[at] = taken ? 4 : 3
-        claimed = true
+      // Claim a free entry with a longer history. Now and then pass over the first one, or two branches can
+      // evict each other from it for ever. A hash of the timer stands in for hardware's random bits.
+      const passOver = Math.imul(this.timer, 0x9e3779b1) >>> 30 === 0
+      let claim = -1
+      for (let t = provider + 1; t < TAGE_LENGTHS.length; t++) {
+        if (useful[this.slot(t, pc, lo, hi)] !== 0) continue
+        const first = claim < 0
+        claim = t
+        if (!first || !passOver) break
       }
-      if (!claimed) {
+      if (claim >= 0) {
+        const at = this.slot(claim, pc, lo, hi)
+        tag[at] = this.tagFor(claim, pc, lo, hi)
+        counter[at] = taken ? 4 : 3
+      } else {
+        // Nothing is free: make the entries in the way easier to claim next time.
         for (let t = provider + 1; t < TAGE_LENGTHS.length; t++) {
           const at = this.slot(t, pc, lo, hi)
           useful[at] = (useful[at] as number) - 1
