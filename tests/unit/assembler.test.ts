@@ -165,3 +165,8 @@ test('branch and jump ranges are accepted right up to their limits', () => {
   expect(listing(`beq a0, a1, x\n.space 4088\nx: nop`)[0]).toBe('beq a0, a1, 0x80000ffc')
   expect(errors(`beq a0, a1, x\n.space 4092\nx: nop`)).toHaveLength(1) // +4096
 })
+
+test('every instruction word knows its source line', () => {
+  // `li` with a large value becomes two words.
+  expect(assemble('# comment\nnop\n\nli t0, 0x12345678\nret').lines).toEqual([2, 4, 4, 5])
+})

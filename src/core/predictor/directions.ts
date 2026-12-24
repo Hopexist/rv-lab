@@ -4,6 +4,9 @@ import type { PredictorKind } from '../config.ts'
 export interface TableView {
   name: string
   data: Uint8Array | Int8Array | Uint16Array | Int32Array
+  /** Largest value an entry can hold, and the value it starts with. */
+  max: number
+  start: number
 }
 
 /**
@@ -78,7 +81,7 @@ class OneBit implements DirectionPredictor {
     this.table = new Uint8Array(bits)
     this.mask = bits - 1
     this.storageBits = bits
-    this.tables = [{ name: 'last outcome', data: this.table }]
+    this.tables = [{ name: 'last outcome', data: this.table, max: 1, start: 0 }]
   }
   predict(pc: number): boolean {
     return this.table[word(pc) & this.mask] === 1
@@ -104,7 +107,7 @@ class Bimodal implements DirectionPredictor {
     this.table = counters(bits / 2)
     this.mask = this.table.length - 1
     this.storageBits = bits
-    this.tables = [{ name: '2-bit counters', data: this.table }]
+    this.tables = [{ name: '2-bit counters', data: this.table, max: 3, start: 1 }]
   }
   predict(pc: number): boolean {
     return (this.table[word(pc) & this.mask] as number) >= 2
@@ -132,7 +135,7 @@ class Local implements DirectionPredictor {
     this.table = counters(2 ** this.length)
     this.histories = new Int32Array(2 ** Math.floor(Math.log2(bits / 2 / this.length)))
     this.storageBits = this.histories.length * this.length + this.table.length * 2
-    this.tables = [{ name: 'local histories', data: this.histories }, { name: '2-bit counters', data: this.table }]
+    this.tables = [{ name: 'local histories', data: this.histories, max: this.table.length - 1, start: 0 }, { name: '2-bit counters', data: this.table, max: 3, start: 1 }]
   }
   counterSays(lookup: number): boolean {
     return (this.table[lookup] as number) >= 2
@@ -164,7 +167,7 @@ class Gshare implements DirectionPredictor {
     this.table = counters(bits / 2)
     this.length = Math.log2(this.table.length)
     this.storageBits = bits + this.length
-    this.tables = [{ name: '2-bit counters', data: this.table }]
+    this.tables = [{ name: '2-bit counters', data: this.table, max: 3, start: 1 }]
   }
   private index(pc: number, lo: number): number {
     return (word(pc) ^ lo) & (this.table.length - 1)
@@ -194,7 +197,7 @@ class Tournament implements DirectionPredictor {
     this.local = new Local(bits / 4)
     this.chooser = counters(bits / 16)
     this.storageBits = this.global.storageBits + this.local.storageBits + this.chooser.length * 2
-    this.tables = [{ name: 'chooser (2 or 3 picks gshare)', data: this.chooser }, ...this.global.tables, ...this.local.tables]
+    this.tables = [{ name: 'chooser (2 or 3 picks gshare)', data: this.chooser, max: 3, start: 1 }, ...this.global.tables, ...this.local.tables]
   }
   private useGlobal(pc: number): boolean {
     return (this.chooser[word(pc) & (this.chooser.length - 1)] as number) >= 2
@@ -230,7 +233,7 @@ class Perceptron implements DirectionPredictor {
     this.weights = new Int8Array(this.rows * (this.length + 1))
     this.threshold = Math.floor(1.93 * this.length + 14) // from Jimenez and Lin, 2001
     this.storageBits = this.weights.length * 8 + this.length
-    this.tables = [{ name: 'weights', data: this.weights }]
+    this.tables = [{ name: 'weights', data: this.weights, max: 127, start: 0 }]
   }
   private sum(base: number, lo: number, hi: number): number {
     const { weights, length } = this
@@ -299,10 +302,12 @@ class TageLite implements DirectionPredictor {
     this.tag = new Uint16Array(total)
     this.storageBits = this.base.length * 2 + total * (3 + 2 + TAG_BITS) + 64 + AGEING_BITS
     this.tables = [
-      { name: 'base 2-bit counters', data: this.base },
+      { name: 'base 2-bit counters', data: this.base, max: 3, start: 1 },
       ...TAGE_LENGTHS.map((length, i) => ({
         name: `history ${length}: 3-bit counters`,
         data: this.counter.subarray(i * this.entries, (i + 1) * this.entries),
+        max: 7,
+        start: 3,
       })),
     ]
   }

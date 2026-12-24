@@ -1,0 +1,8 @@
+body { margin: 0; font-family: var(--sans); }
+.workbench { display: grid; grid-template-columns: 20rem minmax(0, 1fr) 19rem; gap: 1rem; }
+.diagram-scroll { height: 26rem; overflow-y: auto; position: relative; }
+.diagram-scroll canvas { position: sticky; top: 0; display: block; }
+.editor { position: relative; display: grid; grid-template-columns: auto 1fr; font: 13px/20px var(--mono); }
+.editor textarea { font: inherit; white-space: pre; height: 24rem; }
+.editor .gutter { overflow: hidden; height: 24rem; text-align: right; }
+@media (max-width: 1100px) { .workbench { grid-template-columns: minmax(0, 1fr); } }

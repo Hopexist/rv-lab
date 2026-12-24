@@ -17,6 +17,8 @@ export interface Program {
   text: Segment
   data: Segment
   symbols: Map<string, number>
+  /** Source line of each word of .text, counted from 1; 0 for padding. */
+  lines: number[]
 }
 
 /** Line and column are 1-based. */
@@ -403,10 +405,13 @@ export function assemble(source: string): Program {
   for (const item of items) guard(item.line, () => { item.emit(view[item.section], item.offset, symbols) })
   if (diagnostics.length) throw new AssemblerError(diagnostics)
 
+  const lines = new Array<number>(Math.ceil(size.text / 4)).fill(0)
+  for (const { section, offset, line } of items) if (section === 'text') lines[offset >> 2] = line
   return {
     entry: TEXT_BASE,
     text: { base: TEXT_BASE, data: bytes.text },
     data: { base: DATA_BASE, data: bytes.data },
     symbols,
+    lines,
   }
 }

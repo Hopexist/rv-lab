@@ -54,3 +54,20 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 - A branch whose target is the next instruction cannot be mispredicted in the timing sense: either guess fetches the right path.
 - Budgets: tables fit the budget exactly or stay under it; global history registers sit on top (at most 82 extra bits).
 - Found while preparing Phase 6: TAGE-lite always claimed the first free table, so two branches could evict each other from one entry for ever (2 mispredicts per visit on the short-loops kernel, where gshare had almost none). It now passes over the first free table a quarter of the time, chosen by a hash of its timer, in the spirit of published TAGE designs, which also randomise this choice. Storage is unchanged. This was changed after seeing a benchmark kernel, so treat TAGE's result on `short-loops` with that in mind.
+
+## Phase 6: Benchmarks and a plain working UI
+
+**Gate**
+- `npm run bench` run twice gives byte-identical results: 983 simulations, six experiments, about 8 seconds.
+- On the real page in a browser, all 13 kernels assemble, run and step back and forward, and every cycle count matches the CLI's. A unit test repeats this for the worker's code on every commit.
+- Each kernel checks its own answer, and a test confirms that it fails when the answer is wrong. The expected answers were computed separately in Python.
+- 13 planted bugs in the worker and UI logic: 12 caught at once. A test was added for the last one (the first cycle of a long stall), and it is now caught.
+
+**Decisions**
+- Predictions were committed (`bench/PREDICTIONS.md`) before the first full run. They were not fully blind; the file says what had been seen.
+- The studies use F = 7 as the reference depth, with an ideal BTB and ideal caches except in the experiments about them.
+- The speedup experiment has no file of its own. It comes from the same runs as `accuracy.json`.
+- Results are written with a commit and the full configuration in every CSV row.
+- The site stops a program at 20 million cycles, so an endless loop ends. A share link cannot raise that.
+- Long waits, such as a 100-cycle miss, are folded into one diagram column marked `+98`, so the picture stays readable.
+- The site is about 2 to 5 times slower than the CLI because it records history. The slowest kernel, `linked-list` with real caches, takes about 5 seconds.

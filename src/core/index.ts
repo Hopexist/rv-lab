@@ -1,6 +1,7 @@
 // Public entry point of the simulator.
 export { AssemblerError, assemble, type Diagnostic, type Program } from './asm/assembler.ts'
 export { ElfError, parseElf, type ElfImage } from './asm/elf.ts'
+export { decode, newDecoded } from './isa/decode.ts'
 export { disassemble } from './isa/disasm.ts'
 export { Cache, LineState, type CacheStats } from './cache/cache.ts'
 export { CacheHierarchy } from './cache/hierarchy.ts'
