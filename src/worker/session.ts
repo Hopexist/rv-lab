@@ -1,6 +1,6 @@
 import {
   assemble, decode, newDecoded, AssemblerError, CAUSES, createPipeline, disassemble, validateConfig,
-  type CacheStats, type CpiCause, type Diagnostic, type Halt, type MachineConfig, type Pipeline, type Program,
+  type Cache, type CacheStats, type CpiCause, type Diagnostic, type Halt, type MachineConfig, type Pipeline, type Program,
 } from '../core/index.ts'
 import { deepClone } from './clone.ts'
 
@@ -176,18 +176,25 @@ export class Session {
       this.pipeline.tick()
       return
     }
-    const levels = [caches.l1i, caches.l1d, caches.l2]
-    const before = levels.map(({ stats }) => ({ ...stats }))
+    const { l1i, l1d, l2 } = caches
+    const [i, d, u] = [accesses(l1i), accesses(l1d), accesses(l2)]
+    const [ie, de, ue] = [l1i.stats.evictions, l1d.stats.evictions, l2.stats.evictions]
     this.pipeline.tick()
-    levels.forEach(({ stats, lastLine, lastEvicted }, i) => {
-      const was = before[i] as CacheStats
-      const list = this.events[i] as CacheEvent[]
-      const { cycle } = this
-      if (stats.evictions > was.evictions) list.push({ cycle, kind: 'evict', line: lastEvicted })
-      if (stats.hits > was.hits) list.push({ cycle, kind: 'hit', line: lastLine })
-      if (stats.misses > was.misses) list.push({ cycle, kind: 'miss', line: lastLine })
-      if (list.length > 2 * EVENTS) list.splice(0, EVENTS)
-    })
+    this.note(0, l1i, i, ie)
+    this.note(1, l1d, d, de)
+    this.note(2, l2, u, ue)
+  }
+
+  /** Adds this cycle's events for one cache, given its counts before the cycle. */
+  private note(level: number, cache: Cache, accessesBefore: number, evictionsBefore: number): void {
+    const evicted = cache.stats.evictions !== evictionsBefore
+    const accessed = accesses(cache) !== accessesBefore
+    if (!evicted && !accessed) return
+    const list = this.events[level] as CacheEvent[]
+    const { cycle } = this
+    if (evicted) list.push({ cycle, kind: 'evict', line: cache.lastEvicted })
+    if (accessed) list.push({ cycle, kind: cache.lastHit ? 'hit' : 'miss', line: cache.lastLine })
+    if (list.length > 2 * EVENTS) list.splice(0, EVENTS)
   }
 
   private save(): void {
@@ -430,6 +437,8 @@ export class Session {
     return [n - 4, n - 3, n - 2, n - 1]
   }
 }
+
+const accesses = ({ stats }: Cache) => stats.hits + stats.misses
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
