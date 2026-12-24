@@ -70,6 +70,8 @@ Penalties add up. A stall freezes every stage behind it, and an instruction reso
 - Blocking caches. A D-miss stalls MEM and everything behind it. An I-miss stalls fetch while older instructions drain.
 - One L2 port, one request at a time. First come, first served; a tie goes to the D-cache.
 - A wrong-path I-miss still completes and fills the cache. The redirected fetch waits only if it also misses.
+- With write-through, every store goes to the write buffer: a store never stalls, and a store miss leaves the caches alone. L2 is always write-back.
+- With ideal caches there are no lines, so a misaligned access costs nothing extra.
 - Misaligned loads and stores work. One that crosses a line does two lookups in sequence and costs 1 extra cycle on top of any misses.
 - **Simplification:** dirty evictions go to an unlimited write buffer. They are counted but cost no cycles. State this in the README.
 

@@ -1,3 +1,4 @@
+import { CacheHierarchy } from '../cache/hierarchy.ts'
 import { newCommit, unhandledTrap, type Halt } from '../commit.ts'
 import { validateConfig, type MachineConfig } from '../config.ts'
 import { alu, branchTaken } from '../isa/alu.ts'
@@ -25,6 +26,8 @@ export class Pipeline {
   readonly regs = new Int32Array(32)
   readonly csrs = new CsrFile()
   readonly stages: Slot[]
+  /** null when caches are ideal. */
+  readonly caches: CacheHierarchy | null
   /** The current cycle; the first fetch is in cycle 1. */
   cycle = 0
   retired = 0
@@ -46,6 +49,7 @@ export class Pipeline {
     this.config = config
     this.memory = memory
     this.tohost = tohost
+    this.caches = config.caches && new CacheHierarchy(config.caches)
     this.ID = 1 + config.frontEndDepth
     this.EX = this.ID + 1
     this.MEM = this.EX + 1
@@ -77,6 +81,7 @@ export class Pipeline {
     this.cycle++
     const { stages, ID, EX, MEM, WB } = this
 
+    const front = stages[0] as Slot
     const wb = stages[WB] as Slot
     let finished = false
     if (wb.valid) {
@@ -84,6 +89,7 @@ export class Pipeline {
       if (this.halt) return !wb.unhandled
       finished = true
       if (redirect >= 0) {
+        this.accessInstruction(front)
         this.squash(0, MEM, Bubble.SERIALIZE)
         this.insert(0)
         this.fetch(redirect)
@@ -94,12 +100,21 @@ export class Pipeline {
     }
 
     const mem = stages[MEM] as Slot
-    if (mem.valid && !mem.accessed) this.accessMemory(mem)
+    if (mem.valid) this.accessData(mem)
+    // IF only looks up the I-cache here. It comes after MEM so that the D-cache wins a tie for the L2 port,
+    // and before anything that could squash it, because a wrong-path fetch still reaches the cache.
+    this.accessInstruction(front)
 
     const ex = stages[EX] as Slot
     if (ex.valid) {
       // Operands are taken in the first EX cycle, because a forwarding source may leave during a stall.
       if (!ex.executed) this.execute(ex, mem, wb)
+    }
+    if (mem.valid && (this.cycle < mem.ready || mem.secondHalf >= 0)) {
+      this.insertBubble(WB, Bubble.DCACHE)
+      return finished
+    }
+    if (ex.valid) {
       if (ex.exLeft > 1) {
         ex.exLeft--
         this.insertBubble(MEM, Bubble.MULDIV)
@@ -121,7 +136,7 @@ export class Pipeline {
         id.decoded = true
       }
       const { d } = id
-      if (ex.valid && ex.isLoad && ex.d.rd !== 0 && (ex.d.rd === d.rs1 || ex.d.rd === d.rs2)) {
+      if (ex.valid && ex.loadSize && ex.d.rd !== 0 && (ex.d.rd === d.rs1 || ex.d.rd === d.rs2)) {
         this.insertBubble(EX, Bubble.LOAD_USE)
         return finished
       }
@@ -137,7 +152,12 @@ export class Pipeline {
       return finished
     }
 
-    const next = (stages[0] as Slot).predictedNext
+    if (this.cycle < front.ready) {
+      this.insertBubble(1, Bubble.ICACHE)
+      return finished
+    }
+
+    const next = front.predictedNext
     this.insert(0)
     this.fetch(next)
     return finished
@@ -200,8 +220,31 @@ export class Pipeline {
     return redirect
   }
 
-  private accessMemory(s: Slot): void {
-    s.accessed = true
+  private accessInstruction(s: Slot): void {
+    if (s.fetched) return
+    s.fetched = true
+    if (this.caches) s.ready = this.caches.fetch(s.pc, this.cycle)
+  }
+
+  /** Moves data in the first MEM cycle, then keeps track of how long the caches take over it. */
+  private accessData(s: Slot): void {
+    const size = s.storeSize || s.loadSize
+    if (!size) return
+    const { caches, cycle } = this
+    if (!s.accessed) {
+      s.accessed = true
+      this.moveData(s)
+      if (!caches) return
+      s.ready = caches.data(s.addr, s.storeSize > 0, cycle)
+      const last = (s.addr + size - 1) >>> 0
+      if (s.addr >>> caches.lineBits !== last >>> caches.lineBits) s.secondHalf = last
+    } else if (caches && s.secondHalf >= 0 && cycle > s.ready) {
+      s.ready = caches.data(s.secondHalf, s.storeSize > 0, cycle)
+      s.secondHalf = -1
+    }
+  }
+
+  private moveData(s: Slot): void {
     const { memory } = this
     switch (s.d.op) {
       case Op.LB: s.value = (memory.load8(s.addr) << 24) >> 24; break
@@ -254,7 +297,7 @@ export class Pipeline {
         if (branchTaken(op, a, b)) s.next = (pc + imm) >>> 0
         break
       case Op.LB: case Op.LH: case Op.LW: case Op.LBU: case Op.LHU:
-        s.isLoad = true
+        s.loadSize = op === Op.LW ? 4 : op === Op.LH || op === Op.LHU ? 2 : 1
         s.addr = (a + imm) >>> 0
         break
       case Op.SB: case Op.SH: case Op.SW:

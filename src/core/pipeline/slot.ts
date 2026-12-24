@@ -30,14 +30,21 @@ export class Slot {
   /** Where the program really goes after this instruction. */
   next = 0
   addr = 0
-  isLoad = false
+  /** Bytes loaded or stored, 0 for other instructions. */
+  loadSize = 0
   storeSize = 0
   /** Trap cause found so far, or -1. */
   trap = -1
   /** The trap ended the program because there was no handler. */
   unhandled = false
 
+  fetched = false
+  /** The cycle in which this instruction's current cache access is done. */
+  ready = 0
+
   accessed = false
+  /** Address of the second lookup still to be made by an access that crosses a cache line, or -1. */
+  secondHalf = -1
 
   reset(pc: number, seq: number, word: number): void {
     this.valid = true
@@ -54,11 +61,14 @@ export class Slot {
     this.value = 0
     this.next = (pc + 4) >>> 0
     this.addr = 0
-    this.isLoad = false
+    this.loadSize = 0
     this.storeSize = 0
     this.trap = -1
     this.unhandled = false
+    this.fetched = false
+    this.ready = 0
     this.accessed = false
+    this.secondHalf = -1
   }
 
   becomeBubble(cause: Bubble): void {
