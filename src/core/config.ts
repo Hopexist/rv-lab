@@ -24,11 +24,28 @@ export interface CacheHierarchyConfig {
   seed: number
 }
 
+/** In the order PLAN.md 3.1 lists them. `perfect` knows the future and is an upper bound, not a design. */
+export const PREDICTORS = [
+  'not-taken', 'btfn', 'one-bit', 'bimodal', 'local', 'gshare', 'tournament', 'perceptron', 'tage', 'perfect',
+] as const
+export type PredictorKind = (typeof PREDICTORS)[number]
+
+export interface BtbConfig {
+  entries: number
+  ways: number
+}
+
 export interface MachineConfig {
   /** Extra fetch stages (F in the timing contract), 0 to 15. */
   frontEndDepth: number
   /** null means ideal caches: every access takes no extra time. */
   caches: CacheHierarchyConfig | null
+  /** `bytes` is the storage budget of the direction predictor. */
+  predictor: { kind: PredictorKind; bytes: number }
+  /** null means there is none; `ideal` always knows the target. */
+  btb: BtbConfig | 'ideal' | null
+  /** Return address stack entries, 0 for none. */
+  ras: number
   /** A run that reaches this many cycles stops without halting. */
   maxCycles: number
 }
@@ -47,6 +64,9 @@ export const defaultCaches: CacheHierarchyConfig = {
 export const defaultConfig: MachineConfig = {
   frontEndDepth: 0,
   caches: null,
+  predictor: { kind: 'not-taken', bytes: 4096 },
+  btb: null,
+  ras: 0,
   maxCycles: 100_000_000,
 }
 
@@ -63,6 +83,14 @@ export function validateConfig(config: MachineConfig): void {
   }
   whole('frontEndDepth', config.frontEndDepth, 0, 15)
   whole('maxCycles', config.maxCycles, 1, 2 ** 31 - 1)
+
+  if (!PREDICTORS.includes(config.predictor.kind)) throw new RangeError(`predictor "${config.predictor.kind}" is unknown`)
+  power('predictor budget', config.predictor.bytes, 256, 1 << 20)
+  whole('ras', config.ras, 0, 64)
+  if (config.btb && config.btb !== 'ideal') {
+    power('btb entries', config.btb.entries, 1, 1 << 16)
+    power('btb ways', config.btb.ways, 1, Math.min(32, config.btb.entries))
+  }
 
   const { caches } = config
   if (!caches) return

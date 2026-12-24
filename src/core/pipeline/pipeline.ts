@@ -6,6 +6,8 @@ import { Cause, CsrFile } from '../isa/csr.ts'
 import { decode } from '../isa/decode.ts'
 import { Op } from '../isa/ops.ts'
 import type { Memory } from '../memory.ts'
+import { FrontEnd } from '../predictor/front-end.ts'
+import { Kind } from '../predictor/targets.ts'
 import { Bubble, CAUSES, type CpiCause } from './causes.ts'
 import { Slot } from './slot.ts'
 
@@ -28,6 +30,9 @@ export class Pipeline {
   readonly stages: Slot[]
   /** null when caches are ideal. */
   readonly caches: CacheHierarchy | null
+  readonly frontEnd: FrontEnd
+  /** Counted when instructions retire, so the wrong path never shows up. */
+  readonly stats = { branches: 0, branchMispredicts: 0, indirectJumps: 0, jumpMispredicts: 0 }
   /** The current cycle; the first fetch is in cycle 1. */
   cycle = 0
   retired = 0
@@ -43,8 +48,9 @@ export class Pipeline {
   private readonly MEM: number
   private readonly WB: number
   private nextSeq = 1
+  private nextOrdinal = 0
 
-  constructor(memory: Memory, entry: number, config: MachineConfig, tohost?: number) {
+  constructor(memory: Memory, entry: number, config: MachineConfig, tohost?: number, trace: Uint32Array | null = null) {
     validateConfig(config)
     this.config = config
     this.memory = memory
@@ -55,6 +61,7 @@ export class Pipeline {
     this.MEM = this.EX + 1
     this.WB = this.MEM + 1
     this.stages = Array.from({ length: this.WB + 1 }, () => new Slot())
+    this.frontEnd = new FrontEnd(config, this.stages, trace)
     this.fetch(entry >>> 0)
   }
 
@@ -90,9 +97,7 @@ export class Pipeline {
       finished = true
       if (redirect >= 0) {
         this.accessInstruction(front)
-        this.squash(0, MEM, Bubble.SERIALIZE)
-        this.insert(0)
-        this.fetch(redirect)
+        this.redirect(wb, redirect, WB, Bubble.SERIALIZE)
         return finished
       }
     } else {
@@ -120,11 +125,13 @@ export class Pipeline {
         this.insertBubble(MEM, Bubble.MULDIV)
         return finished
       }
-      if (ex.next !== ex.predictedNext && ex.trap < 0) {
-        this.squash(0, ID, Bubble.MISPREDICT)
-        this.insert(0)
-        this.fetch(ex.next)
-        return finished
+      if (ex.trap < 0) {
+        this.frontEnd.resolve(ex)
+        if (ex.next !== ex.predictedNext) {
+          ex.mispredicted = true
+          this.redirect(ex, ex.next, EX, Bubble.MISPREDICT)
+          return finished
+        }
       }
     }
 
@@ -142,13 +149,11 @@ export class Pipeline {
       }
       id.a = this.regs[d.rs1] as number
       id.b = this.regs[d.rs2] as number
-      redirect = this.steerFromDecode(id)
+      redirect = this.frontEnd.steer(id, ID)
     }
 
     if (redirect >= 0) {
-      this.squash(0, ID - 1, Bubble.ID_REDIRECT)
-      this.insert(0)
-      this.fetch(redirect)
+      this.redirect(id, redirect, ID, Bubble.ID_REDIRECT)
       return finished
     }
 
@@ -157,6 +162,7 @@ export class Pipeline {
       return finished
     }
 
+    this.frontEnd.predict(front)
     const next = front.predictedNext
     this.insert(0)
     this.fetch(next)
@@ -208,6 +214,14 @@ export class Pipeline {
 
     this.charge(Bubble.BASE)
     this.retired++
+    this.frontEnd.retire(s)
+    if (s.kind === Kind.BRANCH) {
+      this.stats.branches++
+      if (s.mispredicted) this.stats.branchMispredicts++
+    } else if (d.op === Op.JALR) {
+      this.stats.indirectJumps++
+      if (s.mispredicted) this.stats.jumpMispredicts++
+    }
     if (d.rd) regs[d.rd] = value
     commit.rd = d.rd
     commit.value = d.rd ? value : 0
@@ -294,7 +308,8 @@ export class Pipeline {
         s.next = ((a + imm) & ~1) >>> 0
         break
       case Op.BEQ: case Op.BNE: case Op.BLT: case Op.BGE: case Op.BLTU: case Op.BGEU:
-        if (branchTaken(op, a, b)) s.next = (pc + imm) >>> 0
+        s.taken = branchTaken(op, a, b)
+        if (s.taken) s.next = (pc + imm) >>> 0
         break
       case Op.LB: case Op.LH: case Op.LW: case Op.LBU: case Op.LHU:
         s.loadSize = op === Op.LW ? 4 : op === Op.LH || op === Op.LHU ? 2 : 1
@@ -327,19 +342,20 @@ export class Pipeline {
     if (s.next & 3) s.trap = Cause.MISALIGNED_FETCH
   }
 
-  /** Called as an instruction leaves ID. Returns the address to redirect fetch to, or -1. */
-  private steerFromDecode(s: Slot): number {
-    if (s.d.op !== Op.JAL) return -1
-    const target = (s.pc + s.d.imm) >>> 0
-    if (target === s.predictedNext || target & 3) return -1 // a misaligned target traps in WB
-    s.predictedNext = target
-    return target
+  /** Squashes everything younger than `s`, which is in `stage`, and fetches from `pc` in the next cycle. */
+  private redirect(s: Slot, pc: number, stage: number, cause: Bubble): void {
+    this.squash(0, stage - 1, cause)
+    this.frontEnd.recover(stage)
+    this.nextOrdinal = s.ordinal + 1
+    this.insert(0)
+    this.fetch(pc)
   }
 
   /** Puts a new instruction in the empty slot at IF. */
   private fetch(pc: number): void {
     const s = this.stages[0] as Slot
     s.reset(pc, this.nextSeq++, this.memory.load32(pc))
+    s.ordinal = this.nextOrdinal++
   }
 
   private charge(cause: number): void {

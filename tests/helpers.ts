@@ -2,14 +2,8 @@ import { assemble, type Program } from '../src/core/asm/assembler.ts'
 import { defaultConfig, type CacheHierarchyConfig, type MachineConfig } from '../src/core/config.ts'
 import { disassemble, hex32 } from '../src/core/isa/disasm.ts'
 import { Iss } from '../src/core/iss/iss.ts'
-import { Memory } from '../src/core/memory.ts'
+import { createPipeline, memoryOf, type Image } from '../src/core/machine.ts'
 import { Pipeline } from '../src/core/pipeline/pipeline.ts'
-
-export interface Image {
-  entry: number
-  segments: { base: number; data: Uint8Array }[]
-  tohost?: number | undefined
-}
 
 /** A tight limit, so a bug that loops for ever fails in seconds. */
 const testConfig: MachineConfig = { ...defaultConfig, maxCycles: 300_000 }
@@ -29,12 +23,6 @@ export const tinyCaches: CacheHierarchyConfig = {
 export const imageOf = (program: Program, tohost?: number): Image =>
   ({ entry: program.entry, segments: [program.text, program.data], tohost })
 
-export function memoryOf(image: Image): Memory {
-  const memory = new Memory()
-  for (const { base, data } of image.segments) memory.write(base, data)
-  return memory
-}
-
 export function load(source: string, config: Partial<MachineConfig> = {}, regs: Record<number, number> = {}, tohost?: number) {
   const image = imageOf(assemble(source), tohost)
   const pipeline = new Pipeline(memoryOf(image), image.entry, { ...testConfig, ...config }, tohost)
@@ -47,7 +35,7 @@ export function load(source: string, config: Partial<MachineConfig> = {}, regs: 
  * Returns the finished pipeline.
  */
 export function lockstep(image: Image, config: Partial<MachineConfig> = {}): Pipeline {
-  const p = new Pipeline(memoryOf(image), image.entry, { ...testConfig, ...config }, image.tohost)
+  const p = createPipeline(image, { ...testConfig, ...config })
   const iss = new Iss(memoryOf(image), image.entry, image.tohost)
   const { maxCycles } = p.config
   while (!p.halt && p.cycle < maxCycles) {

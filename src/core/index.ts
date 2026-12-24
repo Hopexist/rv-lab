@@ -5,7 +5,11 @@ export { disassemble } from './isa/disasm.ts'
 export { Cache, LineState, type CacheStats } from './cache/cache.ts'
 export { CacheHierarchy } from './cache/hierarchy.ts'
 export type { Commit, Halt } from './commit.ts'
-export { defaultCaches, defaultConfig, validateConfig, type CacheHierarchyConfig, type MachineConfig } from './config.ts'
+export {
+  defaultCaches, defaultConfig, PREDICTORS, REPLACEMENTS, validateConfig,
+  type CacheHierarchyConfig, type MachineConfig, type PredictorKind, type Replacement,
+} from './config.ts'
 export { Iss } from './iss/iss.ts'
+export { createPipeline, type Image } from './machine.ts'
 export { Memory } from './memory.ts'
 export { CAUSES, Pipeline, type CpiCause } from './pipeline/pipeline.ts'
