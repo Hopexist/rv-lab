@@ -32,6 +32,17 @@ test('misaligned accesses work across a page and across the top of memory', () =
   }
 })
 
+test('firstDifference finds the lowest differing word, whichever side has the page', () => {
+  const [a, b] = [new Memory(), new Memory()]
+  a.store32(0x80000000, 1)
+  b.store32(0x80000000, 1)
+  b.store8(0x50000, 0) // a page that exists but is still all zero is no difference
+  expect(a.firstDifference(b)).toBeUndefined()
+  a.store8(0x90000005, 1)
+  b.store8(0x20007, 1)
+  expect([a.firstDifference(b), b.firstDifference(a)]).toEqual([0x20004, 0x20004])
+})
+
 test('negative and unsigned forms of an address are the same place', () => {
   const m = new Memory()
   m.store32(-4, 42)

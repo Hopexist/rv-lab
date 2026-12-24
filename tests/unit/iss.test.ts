@@ -136,6 +136,16 @@ test('the other startup CSRs accept writes, ignore them and read 0', () => {
   }
 })
 
+test('cycle counts one per step on its own, is read-only, and can be set from outside', () => {
+  const iss = boot('nop\nrdcycle a0\nrdcycle a1\ncsrw cycle, zero')
+  iss.run(2)
+  expect(iss.regs[10]).toBe(2)
+  iss.csrs.cycle = 1000
+  iss.step()
+  expect(iss.regs[11]).toBe(1000)
+  expect(iss.run(1)).toMatchObject({ kind: 'error', reason: expect.stringMatching(/illegal instruction/) })
+})
+
 test('mhartid reads 0, and only writes to it are illegal', () => {
   const read = boot('csrr a0, mhartid\ncsrrsi a0, mhartid, 0\ncsrrci a0, mhartid, 0', { 10: 7 })
   expect([read.run(3), read.regs[10]]).toEqual([null, 0])
@@ -179,9 +189,9 @@ describe('traps once mtvec is written', () => {
     iss.run(before)
     expect(iss.pc).toBe(trapPc)
     iss.step()
-    // The trapping instruction takes a commit slot but writes nothing.
-    expect(iss.commit).toEqual({ pc: trapPc, rd: 0, value: 0, memSize: 0, memAddr: 0, memValue: 0 })
-    expect([iss.instret, iss.pc]).toEqual([before + 1, trapPc + 8])
+    // The trapping instruction writes nothing and is not retired.
+    expect(iss.commit).toEqual({ pc: trapPc, rd: 0, value: 0, memSize: 0, memAddr: 0, memValue: 0, trap: true })
+    expect([iss.instret, iss.traps, iss.pc]).toEqual([before, 1, trapPc + 8])
     iss.run(5)
     expect([iss.halt, iss.regs[9], iss.regs[18], iss.regs[10]]).toEqual([null, cause, trapPc | 0, 0])
     expect(iss.pc).toBe(trapPc + 4)
@@ -227,7 +237,7 @@ test.each(COMPUTE)('%s with a1=%i a2=%i gives %i', (source, a1, a2, expected) =>
   expect(iss.halt).toBeNull()
   expect(iss.regs[10]).toBe(expected)
   expect(iss.pc).toBe(BASE + 4)
-  expect(iss.commit).toEqual({ pc: BASE, rd: 10, value: expected, memSize: 0, memAddr: 0, memValue: 0 })
+  expect(iss.commit).toEqual({ pc: BASE, rd: 10, value: expected, memSize: 0, memAddr: 0, memValue: 0, trap: false })
 })
 
 test.each(BRANCHES)('%s a1=%i a2=%i taken=%s', (name, a1, a2, taken) => {
@@ -249,7 +259,7 @@ test.each(STORES)('%s', (source, word, memSize, memValue) => {
   expect(iss.memory.load32(BUF)).toBe(word | 0)
   expect(iss.memory.load32(BUF + 4)).toBe(0x55667788)
   const offset = Number(source.split(' ')[2]?.[0])
-  expect(iss.commit).toEqual({ pc: BASE, rd: 0, value: 0, memSize, memAddr: BUF + offset, memValue })
+  expect(iss.commit).toEqual({ pc: BASE, rd: 0, value: 0, memSize, memAddr: BUF + offset, memValue, trap: false })
 })
 
 describe('jumps', () => {

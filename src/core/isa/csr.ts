@@ -1,3 +1,4 @@
+import type { Decoded } from './decode.ts'
 import { Op } from './ops.ts'
 
 /** Every CSR the simulator accepts. Anything else is an illegal instruction. */
@@ -14,6 +15,7 @@ export const CSR = {
   pmpcfg0: 0x3a0,
   pmpaddr0: 0x3b0,
   mnstatus: 0x744,
+  cycle: 0xc00,
   mhartid: 0xf14,
 } as const
 
@@ -28,6 +30,8 @@ export class CsrFile {
   mtvec = 0
   mepc = 0
   mcause = 0
+  /** What a read of the `cycle` CSR returns. The simulator that owns this keeps it up to date. */
+  cycle = 0
   /** True once the program has written mtvec, which is what makes traps go to a handler. */
   hasHandler = false
 
@@ -42,6 +46,7 @@ export class CsrFile {
       case CSR.mtvec: return this.mtvec
       case CSR.mepc: return this.mepc
       case CSR.mcause: return this.mcause
+      case CSR.cycle: return this.cycle | 0
       default: return 0
     }
   }
@@ -61,6 +66,20 @@ export class CsrFile {
     }
   }
 
+  /**
+   * Runs a CSR instruction: writes the CSR and returns its old value, or undefined if the access is
+   * illegal. `a` is the value of rs1.
+   */
+  execute(d: Decoded, a: number): number | undefined {
+    const immediate = d.op >= Op.CSRRWI
+    // Set and clear with x0 or 0 only read, which is what makes read-only CSRs readable.
+    const writes = d.op === Op.CSRRW || d.op === Op.CSRRWI || (immediate ? d.imm : d.rs1) !== 0
+    if (!this.allows(d.csr, writes)) return undefined
+    const old = this.read(d.csr)
+    if (writes) this.write(d.csr, csrUpdate(d.op, old, immediate ? d.imm : a))
+    return old
+  }
+
   /** Records a trap and returns the handler address, unsigned. */
   trap(cause: Cause, pc: number): number {
     this.mepc = pc | 0
@@ -70,7 +89,7 @@ export class CsrFile {
 }
 
 /** New CSR value. `source` is rs1 or the 5-bit immediate. */
-export function csrUpdate(op: Op, old: number, source: number): number {
+function csrUpdate(op: Op, old: number, source: number): number {
   switch (op) {
     case Op.CSRRW: case Op.CSRRWI: return source
     case Op.CSRRS: case Op.CSRRSI: return old | source

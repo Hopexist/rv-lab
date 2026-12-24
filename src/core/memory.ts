@@ -5,6 +5,8 @@ const OFFSET = PAGE_SIZE - 1
 /** Sparse 4 GiB little-endian memory. Unwritten bytes read as 0; misaligned accesses work. */
 export class Memory {
   private readonly pages = new Array<Uint8Array | undefined>(1 << (32 - PAGE_BITS))
+  /** Indexes of the pages that exist. */
+  private readonly used: number[] = []
 
   load8(addr: number): number {
     const page = this.pages[addr >>> PAGE_BITS]
@@ -22,7 +24,11 @@ export class Memory {
 
   store8(addr: number, value: number): void {
     const index = addr >>> PAGE_BITS
-    const page = (this.pages[index] ??= new Uint8Array(PAGE_SIZE))
+    let page = this.pages[index]
+    if (!page) {
+      page = this.pages[index] = new Uint8Array(PAGE_SIZE)
+      this.used.push(index)
+    }
     page[addr & OFFSET] = value
   }
 
@@ -34,6 +40,17 @@ export class Memory {
   store32(addr: number, value: number): void {
     this.store16(addr, value)
     this.store16(addr + 2, value >> 16)
+  }
+
+  /** Address of the lowest word where the two memories differ, for comparing final states. */
+  firstDifference(other: Memory): number | undefined {
+    const words = (page: Uint8Array | undefined) => new Uint32Array(page?.buffer ?? new ArrayBuffer(PAGE_SIZE))
+    for (const index of [...new Set([...this.used, ...other.used])].sort((x, y) => x - y)) {
+      const a = words(this.pages[index])
+      const b = words(other.pages[index])
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return index * PAGE_SIZE + i * 4
+    }
+    return undefined
   }
 
   write(addr: number, bytes: Uint8Array): void {

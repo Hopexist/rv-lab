@@ -39,13 +39,17 @@ Stages: `IF -> [F extra fetch stages] -> ID -> EX -> MEM -> WB`. `F` defaults to
 
 The register file writes in the first half of a cycle and reads in the second, so WB to ID needs no stall.
 
-**Total cycles** run from the first fetch to the last commit. With ideal caches: `cycles = N + 4 + F + bubbles`, where `N` is the number of committed instructions.
+**Total cycles** run from the first fetch to the last commit. With ideal caches: `cycles = N + T + 4 + F + bubbles`, where `N` is the number of retired instructions and `T` the number that trapped to a handler.
+
+Penalties add up. A stall freezes every stage behind it, and an instruction resolves (redirects fetch, updates predictors) in the cycle it leaves ID or EX, so a stall and a redirect never overlap.
+
+`cycle` reads the number of the cycle in which the reading instruction is in WB, counting the first fetch as cycle 1.
 
 ### 2.2 Ending a program
 
 - If `mtvec` was never written, `ECALL` with `a7 = 93` halts at commit, with no serialization cost.
 - If `mtvec` was written, `ECALL` traps normally.
-- An instruction that traps to a handler takes a commit slot (it counts toward `N` and as `base`) but writes no register or memory.
+- An instruction that traps to a handler (including `ECALL` and `EBREAK`) writes nothing and is not retired, as in the RISC-V definition of `minstret`. It still passes through WB, so it takes one cycle, charged to `serialize`, on top of the 4 + F bubbles behind it. Traps are counted separately, and CPI is cycles divided by retired instructions.
 - Any other trap while `mtvec` was never written (`EBREAK`, an illegal instruction, a taken jump or branch to an address that is not 4-byte aligned, `ECALL` with another `a7`) stops the run with an error giving the PC and the reason. The trapping instruction does not commit.
 - If the ELF has a `tohost` symbol, a nonzero store to it halts. A value of 1 is a pass; anything else is a failure.
 - Every run has a cycle limit, so an infinite loop reports instead of hanging.
@@ -79,7 +83,7 @@ The register file writes in the first half of a cycle and reads in the second, s
 
 ### 2.5 CPI stack
 
-Each bubble carries the cause that created it. Each cycle, look at the WB slot: a commit counts as `base`, a bubble counts toward its cause. A stalled MEM sends `dcache` bubbles.
+Each bubble carries the cause that created it. Each cycle, look at the WB slot: a retired instruction counts as `base`, a trapping one as `serialize`, a bubble counts toward its cause. A stalled MEM sends `dcache` bubbles. A squash turns the instructions it removes into bubbles with its own cause; bubbles already in the squashed stages keep theirs.
 
 Causes: `base`, `startup`, `load-use`, `muldiv`, `mispredict`, `id-redirect`, `icache`, `dcache`, `serialize`. They must sum to total cycles.
 
