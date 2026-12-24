@@ -16,3 +16,19 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 - Penalties add up instead of overlapping: a branch redirects fetch in the cycle it leaves its stage, not while it is stalled. This is what the table's fixed costs imply, and it is now stated in PLAN.md 2.1.
 - Bubbles already in a squashed stage keep their original cause ("each bubble carries the cause that created it").
 - `cycleh`, `instret` and `instreth` are not implemented; nothing in the plan needs them.
+
+## Phase 4: Caches
+
+**Gate**
+- Hand-worked traces match for LRU, FIFO and tree-PLRU; random replacement is repeatable and only evicts lines that are present.
+- The cold-cache test in 2.6 passes (122 cycles), plus 13 more hand-derived cache timings, including both orders of an I-miss and a D-miss competing for the L2 port.
+- 51 of 51 official tests pass in lockstep at F = 0, 1 and 15, each with ideal, default and tiny caches (8-byte L1s with 4-byte lines).
+- 8,000 more random programs match the ISS across all four policies, both write policies, default and tiny sizes, and F = 0, 3 and 10.
+- 12 planted bugs were all caught.
+
+**Decisions**
+- Write-through: stores go to the same unlimited write buffer as dirty evictions, so they never stall. A store miss leaves the caches alone.
+- One line size is shared by all levels.
+- L2 is neither inclusive nor exclusive: an L2 eviction leaves L1 alone, and a dirty L1 line that is no longer in L2 goes straight to the write buffer.
+- With ideal caches there are no lines, so line-crossing accesses cost nothing extra.
+- When a D-miss is stalling the pipeline, cycles are charged to `dcache` even if an I-miss is also waiting.

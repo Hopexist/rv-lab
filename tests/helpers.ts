@@ -1,5 +1,5 @@
 import { assemble, type Program } from '../src/core/asm/assembler.ts'
-import { defaultConfig, type MachineConfig } from '../src/core/config.ts'
+import { defaultConfig, type CacheHierarchyConfig, type MachineConfig } from '../src/core/config.ts'
 import { disassemble, hex32 } from '../src/core/isa/disasm.ts'
 import { Iss } from '../src/core/iss/iss.ts'
 import { Memory } from '../src/core/memory.ts'
@@ -13,6 +13,18 @@ export interface Image {
 
 /** A tight limit, so a bug that loops for ever fails in seconds. */
 const testConfig: MachineConfig = { ...defaultConfig, maxCycles: 300_000 }
+
+/** Lines of one word and caches of a few lines: almost everything misses, and most misaligned accesses cross a line. */
+export const tinyCaches: CacheHierarchyConfig = {
+  line: 4,
+  l1i: { size: 8, ways: 1, replacement: 'lru' },
+  l1d: { size: 8, ways: 2, replacement: 'lru' },
+  l2: { size: 32, ways: 2, replacement: 'lru' },
+  l2Latency: 3,
+  memoryLatency: 7,
+  writePolicy: 'write-back',
+  seed: 1,
+}
 
 export const imageOf = (program: Program, tohost?: number): Image =>
   ({ entry: program.entry, segments: [program.text, program.data], tohost })
