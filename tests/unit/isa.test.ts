@@ -55,6 +55,15 @@ const GOLDEN: [number, string][] = [
   [0x0100000f, 'fence w, 0'],
   [0x00000073, 'ecall'],
   [0x00100073, 'ebreak'],
+  [0x0000100f, 'fence.i'],
+  [0x30200073, 'mret'],
+  [0x30559573, 'csrrw a0, mtvec, a1'],
+  [0x3055a573, 'csrrs a0, mtvec, a1'],
+  [0x3055b573, 'csrrc a0, mtvec, a1'],
+  [0x305fd573, 'csrrwi a0, mtvec, 31'],
+  [0x305fe573, 'csrrsi a0, mtvec, 31'],
+  [0x305ff573, 'csrrci a0, mtvec, 31'],
+  [0xfff01073, 'csrrw zero, 0xfff, zero'], // a CSR with no name here
   [0x02c58533, 'mul a0, a1, a2'],
   [0x02c59533, 'mulh a0, a1, a2'],
   [0x02c5a533, 'mulhsu a0, a1, a2'],
@@ -72,9 +81,9 @@ const textWords = (source: string) => {
 }
 
 describe('encoding', () => {
-  test('the golden table covers all 48 RV32IM instructions', () => {
+  test('the golden table covers all 56 supported instructions', () => {
     const covered = new Set(GOLDEN.map(([, text]) => text.split(' ')[0]))
-    expect(SPECS).toHaveLength(48)
+    expect(SPECS).toHaveLength(56)
     expect([...covered].sort()).toEqual(SPECS.map((s) => s.name).sort())
   })
 
@@ -83,15 +92,18 @@ describe('encoding', () => {
     expect(textWords(text).map(hex)).toEqual([hex(word)])
     const d = decode(word)
     expect(MNEMONICS[d.op]).toBe(text.split(' ')[0])
-    if (d.op !== Op.FENCE) expect(hex(encode(d.op, d.rd, d.rs1, d.rs2, d.imm))).toBe(hex(word))
+    expect(hex(encode(d.op, d.rd, d.rs1, d.rs2, d.imm, d.csr))).toBe(hex(word))
   })
 
   test('decodes fields and sign-extends immediates', () => {
-    expect(decode(0xfec5ae23)).toEqual({ op: Op.SW, rd: 0, rs1: 11, rs2: 12, imm: -4, word: 0xfec5ae23 | 0 })
+    expect(decode(0xfec5ae23)).toEqual({ op: Op.SW, rd: 0, rs1: 11, rs2: 12, imm: -4, csr: 0, word: 0xfec5ae23 | 0 })
     expect(decode(0xfffff517)).toMatchObject({ op: Op.AUIPC, rd: 10, imm: -4096 })
     // Fields a format does not have read as 0, so hazard logic sees no false dependency.
     expect(decode(0x12345537)).toMatchObject({ rs1: 0, rs2: 0 })
     expect(decode(0xfff58513)).toMatchObject({ rs2: 0 })
+    expect(decode(0x3055a573)).toMatchObject({ op: Op.CSRRS, rd: 10, rs1: 11, imm: 0, csr: 0x305 })
+    // The rs1 field of an immediate CSR instruction is a number, not a register.
+    expect(decode(0x305fe573)).toMatchObject({ op: Op.CSRRSI, rd: 10, rs1: 0, imm: 31, csr: 0x305 })
   })
 
   test.each([
@@ -104,10 +116,17 @@ describe('encoding', () => {
     ['unknown funct7', 0x04c58533],
     ['jalr funct3 1', 0x00001067],
     ['ecall with rd set', 0x000000f3],
-    ['fence.i arrives in Phase 2', 0x0000100f],
+    ['system funct3 4', 0x00004073],
+    ['mret with rd set', 0x302000f3],
+    ['sret', 0x10200073],
   ])('%s is illegal', (_, word) => {
     expect(decode(word).op).toBe(Op.ILLEGAL)
     expect(disassemble(word)).toBe(`.word 0x${hex(word)}`)
+  })
+
+  test('FENCE.I ignores its reserved fields and prints as .word when they are set', () => {
+    expect(decode(0xffff970f)).toMatchObject({ op: Op.FENCE_I, rd: 0, rs1: 0 })
+    expect(disassemble(0xffff970f)).toBe('.word 0xffff970f')
   })
 
   test('FENCE without standard syntax still decodes but prints as .word', () => {

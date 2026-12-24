@@ -106,6 +106,13 @@ describe('pseudo-instructions', () => {
     ['jalr a0, a1, 4', ['jalr a0, 4(a1)']],
     ['ret', ['jalr zero, 0(ra)']],
     ['fence', ['fence iorw, iorw']],
+    ['csrr a0, mcause', ['csrrs a0, mcause, zero']],
+    ['csrw mtvec, a0', ['csrrw zero, mtvec, a0']],
+    ['csrs mstatus, a0', ['csrrs zero, mstatus, a0']],
+    ['csrc 0x300, a0', ['csrrc zero, mstatus, a0']],
+    ['csrwi mie, 0', ['csrrwi zero, mie, 0']],
+    ['csrsi mie, 31', ['csrrsi zero, mie, 31']],
+    ['csrci mie, 1', ['csrrci zero, mie, 1']],
     ['lw a0, (sp)', ['lw a0, 0(sp)']],
   ])('%s', (source, expected) => {
     expect(listing(source)).toEqual(expected)
@@ -139,6 +146,9 @@ describe('errors carry line and column', () => {
     ['x: .space 4096\nbeq a0, a1, x+1', 2, 13, /odd/],
     ['x: .space 4100\nbeq a0, a1, x', 2, 13, /out of range/],
     ['fence rw, xy', 1, 11, /fence set/],
+    ['csrr a0, mfoo', 1, 10, /unknown CSR "mfoo"/],
+    ['csrr a0, 0x1000', 1, 10, /out of range/],
+    ['csrwi mie, 32', 1, 12, /out of range/],
   ])('%j', (source, line, column, message) => {
     expect(errors(source)).toEqual([{ line, column, message: expect.stringMatching(message) }])
   })

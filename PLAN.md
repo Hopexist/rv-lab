@@ -45,6 +45,7 @@ The register file writes in the first half of a cycle and reads in the second, s
 
 - If `mtvec` was never written, `ECALL` with `a7 = 93` halts at commit, with no serialization cost.
 - If `mtvec` was written, `ECALL` traps normally.
+- An instruction that traps to a handler takes a commit slot (it counts toward `N` and as `base`) but writes no register or memory.
 - Any other trap while `mtvec` was never written (`EBREAK`, an illegal instruction, a taken jump or branch to an address that is not 4-byte aligned, `ECALL` with another `a7`) stops the run with an error giving the PC and the reason. The trapping instruction does not commit.
 - If the ELF has a `tohost` symbol, a nonzero store to it halts. A value of 1 is a pass; anything else is a failure.
 - Every run has a cycle limit, so an infinite loop reports instead of hanging.

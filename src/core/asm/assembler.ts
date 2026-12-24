@@ -1,3 +1,4 @@
+import { CSR_NUMBERS } from '../isa/csr.ts'
 import { encode } from '../isa/decode.ts'
 import { REGISTERS, SPEC_BY_NAME, type Spec } from '../isa/ops.ts'
 
@@ -154,6 +155,13 @@ const PSEUDO: Record<string, [number, (a: Token, b: Token, c: Token) => Expansio
   call: [1, (to) => [['jal', 'ra', to]]],
   tail: [1, (to) => [['jal', 'zero', to]]],
   jr: [1, (rs) => [['jalr', 'zero', rs, '0']]],
+  csrr: [2, (rd, csr) => [['csrrs', rd, csr, 'zero']]],
+  csrw: [2, (csr, rs) => [['csrrw', 'zero', csr, rs]]],
+  csrs: [2, (csr, rs) => [['csrrs', 'zero', csr, rs]]],
+  csrc: [2, (csr, rs) => [['csrrc', 'zero', csr, rs]]],
+  csrwi: [2, (csr, n) => [['csrrwi', 'zero', csr, n]]],
+  csrsi: [2, (csr, n) => [['csrrsi', 'zero', csr, n]]],
+  csrci: [2, (csr, n) => [['csrrci', 'zero', csr, n]]],
   ret: [0, () => [['jalr', 'zero', 'ra', '0']]],
 }
 
@@ -183,7 +191,7 @@ function normalize(name: Token, spec: Spec, ops: Token[]): Token[] {
   const literal = (text: string): Token => ({ text, column: name.column })
   const [a, b] = ops
   switch (spec.format) {
-    case 'R': case 'I': case 'shift': case 'B':
+    case 'R': case 'I': case 'shift': case 'B': case 'csr': case 'csri':
       checkCount(name, ops, 3)
       return ops
     case 'J':
@@ -214,6 +222,13 @@ function fenceSet(token: Token): number {
     throw new SyntaxProblem(token, `"${token.text}" is not a fence set (letters from iorw, in that order, or 0)`)
   }
   return [...'iorw'].reduce((bits, c, i) => (token.text.includes(c) ? bits | (8 >> i) : bits), 0)
+}
+
+function csrNumber(token: Token): number {
+  const n = CSR_NUMBERS.get(token.text.toLowerCase())
+  if (n !== undefined) return n
+  if (!NUMBER_ONLY.test(token.text)) throw new SyntaxProblem(token, `unknown CSR "${token.text}"`)
+  return constant(token, 0, 0xfff)
 }
 
 /** `operands` has already been through normalize(), so each format's operands are present. */
@@ -259,6 +274,10 @@ function encodeInstruction(spec: Spec, operands: Token[], pc: number, symbols: M
       return encode(op, register(a), 0, 0, offsetTo(b, 1 << 20))
     case 'fence':
       return encode(op, 0, 0, 0, (fenceSet(a) << 4) | fenceSet(b))
+    case 'csr':
+      return encode(op, register(a), register(c), 0, 0, csrNumber(b))
+    case 'csri':
+      return encode(op, register(a), 0, 0, immediate(c, 0, 31), csrNumber(b))
     case 'none':
       return encode(op, 0, 0, 0, 0)
   }
