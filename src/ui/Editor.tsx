@@ -1,23 +1,32 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Diagnostic } from '../core/index.ts'
 
-interface Props {
+export interface EditorProps {
   source: string
   diagnostics: Diagnostic[]
   /** Source line of the chosen instruction, or 0. */
   highlight: number
+  /** Put the cursor in the editor when it opens. */
+  focus: boolean
   onChange: (source: string) => void
 }
 
-export function Editor({ source, diagnostics, highlight, onChange }: Props) {
+const EDITOR_ID = 'source'
+
+/** Puts the cursor where an error is. */
+export function goToPlace({ line, column }: Diagnostic): void {
+  const text = document.getElementById(EDITOR_ID) as HTMLTextAreaElement | null
+  if (!text) return
+  const offset = text.value.split('\n').slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0) + column - 1
+  text.focus()
+  text.setSelectionRange(offset, offset)
+}
+
+export function Editor({ source, diagnostics, highlight, focus, onChange }: EditorProps) {
   const gutter = useRef<HTMLDivElement>(null)
   const text = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { if (focus) text.current?.focus() }, [focus])
   const bad = new Set(diagnostics.map((d) => d.line))
-  const goTo = ({ line, column }: Diagnostic) => {
-    const offset = source.split('\n').slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0) + column - 1
-    text.current?.focus()
-    text.current?.setSelectionRange(offset, offset)
-  }
   return (
     <div className="editor-box">
       <div className="editor">
@@ -28,6 +37,7 @@ export function Editor({ source, diagnostics, highlight, onChange }: Props) {
         </div>
         <textarea
           ref={text}
+          id={EDITOR_ID}
           aria-label="Assembly source"
           aria-invalid={diagnostics.length > 0}
           spellCheck={false}
@@ -43,7 +53,7 @@ export function Editor({ source, diagnostics, highlight, onChange }: Props) {
         <ul className="diagnostics" role="alert">
           {diagnostics.slice(0, 5).map((d) => (
             <li key={`${d.line}:${d.column}`}>
-              <button type="button" onClick={() => { goTo(d) }}>Line {d.line}</button> {d.message}
+              <button type="button" onClick={() => { goToPlace(d) }}>Line {d.line}</button> {d.message}
             </li>
           ))}
           {diagnostics.length > 5 && <li>and {diagnostics.length - 5} more</li>}

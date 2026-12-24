@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { MachineConfig } from '../core/index.ts'
 import type { Prediction, PredictorView, View } from '../worker/session.ts'
 import { Grid, tokens } from './Grid.tsx'
+import type { Listing } from './listing.ts'
 import { count, hex, percent, PREDICTOR_NAMES } from './names.ts'
 
 const outcome = (taken: boolean) => (taken ? 'taken' : 'not taken')
@@ -11,7 +12,14 @@ function verdict({ taken, actual }: Prediction): string {
   return actual === taken ? 'right' : `wrong, it was ${outcome(actual)}`
 }
 
-export function Predictors({ view, config, theme }: { view: View; config: MachineConfig; theme: string }) {
+interface Props {
+  view: View
+  listing: Listing | null
+  config: MachineConfig
+  theme: string
+}
+
+export function Predictors({ view, listing, config, theme }: Props) {
   const { predictor, stats, retired } = view
   const { recent, tables, history, storageBits, btb, btbEntries, ras } = predictor
   const misses = stats.branchMispredicts + stats.jumpMispredicts
@@ -41,7 +49,7 @@ export function Predictors({ view, config, theme }: { view: View; config: Machin
                 <tbody>
                   {recent.slice(0, 16).map((p) => (
                     <tr key={p.seq} data-verdict={p.actual === null ? 'open' : p.actual === p.taken ? 'right' : 'wrong'}>
-                      <td>{count(p.cycle)}</td><td><code>{p.text}</code></td><td>{p.how}</td><td>{outcome(p.taken)}</td><td>{verdict(p)}</td>
+                      <td>{count(p.cycle)}</td><td><code>{listing?.pieces(p.text).map((piece) => piece.text) ?? p.text}</code></td><td>{p.how}</td><td>{outcome(p.taken)}</td><td>{verdict(p)}</td>
                     </tr>
                   ))}
                 </tbody>

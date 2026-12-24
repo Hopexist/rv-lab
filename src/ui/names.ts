@@ -13,6 +13,8 @@ export const PREDICTOR_NAMES: Record<PredictorKind, string> = {
   perfect: 'Perfect (upper bound)',
 }
 
+export const STAGE_NAMES = { IF: 'fetch', ID: 'decode', EX: 'execute', MEM: 'memory', WB: 'write back' }
+
 export const REGISTER_NAMES = [
   'zero', 'ra', 'sp', 'gp', 'tp', 't0', 't1', 't2', 's0', 's1', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5',
   'a6', 'a7', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 't3', 't4', 't5', 't6',
@@ -28,3 +30,5 @@ export function percent(part: number, whole: number): string {
   if (part > 0 && part / whole < 0.0005) return '<0.1%'
   return `${((100 * part) / whole).toFixed(1)}%`
 }
+
+export const bytes = (n: number) => (n < 1024 ? `${n} B` : `${n / 1024} KiB`)

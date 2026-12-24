@@ -2,7 +2,16 @@ import { useId, useState } from 'react'
 
 interface Point { x: string; y: number | null }
 export interface Series { name: string; color: string; points: Point[] }
-interface Part { name: string; color: string; value: number }
+interface Bar {
+  name: string
+  color: string
+  value: number
+}
+interface Part extends Bar {
+  /** The letter this cause has in the pipeline diagram, and the color to write it in. */
+  mark: string
+  ink: string
+}
 
 const nice = (max: number) => {
   if (max <= 0) return { top: 1, step: 0.25 }
@@ -11,8 +20,8 @@ const nice = (max: number) => {
   return { top: step * Math.ceil(max / step - 1e-9), step }
 }
 
-function Legend({ items }: { items: { name: string; color: string }[] }) {
-  return <ul className="legend">{items.map((s) => <li key={s.name}><i className="key" style={{ background: s.color }} aria-hidden="true" />{s.name}</li>)}</ul>
+function Legend({ items }: { items: { name: string; color: string; mark?: string; ink?: string }[] }) {
+  return <ul className="legend">{items.map((s) => <li key={s.name}><i className="key" style={{ background: s.color, color: s.ink }} aria-hidden="true">{s.mark}</i>{s.name}</li>)}</ul>
 }
 
 /** The same numbers as the chart above it, for anyone who cannot or does not want to read the picture. */
@@ -42,7 +51,7 @@ export function Lines({ title, note, xLabel, yLabel, series, digits }: LinesProp
   const y = (v: number) => T + (1 - v / top) * (H - T - B)
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step)
   return (
-    <section className="chart" aria-labelledby={id}>
+    <section className="chart plotted" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       <p className="facts">{note}</p>
       <Legend items={series} />
@@ -79,7 +88,7 @@ export function Lines({ title, note, xLabel, yLabel, series, digits }: LinesProp
   )
 }
 
-export function Bars({ title, note, groups }: { title: string; note: string; groups: { name: string; bars: Part[] }[] }) {
+export function Bars({ title, note, groups }: { title: string; note: string; groups: { name: string; bars: Bar[] }[] }) {
   const id = useId()
   const top = Math.max(1, ...groups.flatMap((g) => g.bars.map((b) => b.value)))
   const names = groups[0]?.bars ?? []
@@ -122,7 +131,7 @@ export function Stacks({ title, note, unit, bars }: { title: string; note: strin
             <span className="bar-name">{b.name}</span>
             <div className="stack">
               {b.parts.filter((p) => p.value > 0.004 * total(b)).map((p) => (
-                <i key={p.name} title={`${b.name}. ${p.name}: ${p.value.toFixed(3)} ${unit}`} style={{ flexGrow: p.value, background: p.color }} />
+                <i key={p.name} title={`${b.name}. ${p.name}: ${p.value.toFixed(3)} ${unit}`} style={{ flexGrow: p.value, background: p.color, color: p.ink }}>{p.value > 0.03 * total(b) && p.mark}</i>
               ))}
             </div>
             <span className="bar-total">{total(b).toFixed(2)}</span>

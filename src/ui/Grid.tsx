@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 
 interface Props {
   /** One CSS color per cell. */
@@ -10,10 +10,11 @@ interface Props {
   label: string
   theme: string
   onSelect?: (index: number) => void
+  onHover?: (index: number | null) => void
 }
 
 /** Many small cells on a canvas, in columns of `group`, wrapping to the width available. */
-export function Grid({ colors, group, cell, selected, label, theme, onSelect }: Props) {
+export function Grid({ colors, group, cell, selected, label, theme, onSelect, onHover }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [width, setWidth] = useState(0)
@@ -54,16 +55,29 @@ export function Grid({ colors, group, cell, selected, label, theme, onSelect }: 
     context.strokeRect(x, y, cell - 1, cell - 1)
   }, [colors, group, cell, selected, width, height, band, perBand, theme])
 
-  const click = (event: MouseEvent<HTMLCanvasElement>) => {
+  const at = (event: MouseEvent<HTMLCanvasElement>) => {
     const { left, top } = event.currentTarget.getBoundingClientRect()
     const [x, y] = [event.clientX - left, event.clientY - top]
     const index = (Math.floor(y / band) * perBand + Math.floor(x / cell)) * group + Math.floor((y % band) / cell)
-    if (index < colors.length && y % band < group * cell) onSelect?.(index)
+    return index >= 0 && index < colors.length && x < perBand * cell && y % band < group * cell ? index : null
+  }
+  const move = (event: KeyboardEvent) => {
+    const step = { ArrowRight: group, ArrowLeft: -group, ArrowDown: 1, ArrowUp: -1 }[event.key]
+    if (!step) return
+    event.preventDefault()
+    const to = (selected ?? 0) + step
+    if (to >= 0 && to < colors.length) onSelect?.(to)
   }
   return (
     <div ref={box} className="grid">
-      <canvas ref={canvas} role="img" aria-label={label} style={{ width, height, cursor: onSelect ? 'pointer' : undefined }}
-        onClick={onSelect ? click : undefined} />
+      <canvas ref={canvas} role={onSelect ? 'grid' : 'img'} tabIndex={onSelect ? 0 : undefined} aria-label={label}
+        style={{ width, height, cursor: onSelect ? 'pointer' : undefined }}
+        onClick={(event) => {
+          const index = at(event)
+          if (index !== null) onSelect?.(index)
+        }}
+        onKeyDown={onSelect ? move : undefined}
+        onMouseMove={onHover && ((event) => { onHover(at(event)) })} onMouseLeave={onHover && (() => { onHover(null) })} />
     </div>
   )
 }

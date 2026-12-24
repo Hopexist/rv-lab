@@ -35,8 +35,8 @@ describe.each([['light', light], ['dark', new Map([...light, ...dark])]])('%s te
     ['--on-accent', '--accent'], ['--on-accent', '--accent-hover'], ['--bad-ink', '--bad-tint'], ['--bad-ink', '--surface'],
     ...['IF', 'F', 'ID', 'EX'].map((s) => ['--on-stage', `--stage-${s}`]),
     ['--on-stage-MEM', '--stage-MEM'], ['--on-stage-WB', '--stage-WB'],
-    // Useful work has no letter, so its color carries no text.
-    ...CAUSES.filter((c) => c !== 'base').map((c) => [`--on-cause-${c}`, `--cause-${c}`]),
+    ['--on-stage', '--line-clean'], ['--on-stage-WB', '--line-dirty'],
+    ...CAUSES.map((c) => [`--on-cause-${c}`, `--cause-${c}`]),
   ])('%s on %s', (ink, background) => {
     expect(contrast(tokens.get(ink as string) as string, tokens.get(background as string) as string)).toBeGreaterThanOrEqual(4.5)
   })
