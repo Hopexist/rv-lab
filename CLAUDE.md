@@ -43,7 +43,7 @@ npm test             full test suite
 npm run test:fast    unit and golden-cycle tests only
 npm run typecheck    tsc --noEmit
 npm run lint         eslint
-npm run bench        run every benchmark, rewrite bench/results/
+npm run bench        run every benchmark, rewrite bench/results/ and the tables in README.md and docs/
 npm run build        production build
 ```
 

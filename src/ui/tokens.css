@@ -76,6 +76,7 @@
   --s5: 1.5rem;
   --s6: 2.5rem;
   --radius: 4px;
+  --shadow: 0 4px 12px rgb(0 0 0 / 0.12);
   --control: 2.125rem;
   --quick: 120ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
