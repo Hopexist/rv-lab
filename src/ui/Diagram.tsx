@@ -142,11 +142,12 @@ export function Diagram(props: Props) {
     if (!element || !placed || !note || !size.height || selectedSeq === undefined || settled.current === key) return
     settled.current = key
     follow.current = false
-    const now: Spacing = { row: ROW, after, note }
+    // The height in `note` can be from before the sheet had its width, when every word had a line of its own.
+    const now: Spacing = { row: ROW, after, note: noteBox.current?.offsetHeight ?? note }
     const index = selectedSeq - firstSeq
     const was = before.current && topOf(index, before.current.spacing) - before.current.top
     const room = size.height - HEADER
-    const end = topOf(after, now) + ROW + note
+    const end = topOf(after, now) + ROW + now.note
     let top = was !== null && was >= 0 && was < room ? topOf(index, now) - was : (about.first - firstSeq - (commentWidth ? 8 : 5)) * ROW
     top = Math.min(top, (about.first - firstSeq) * ROW)
     // A phone has no room for much else.

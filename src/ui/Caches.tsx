@@ -69,7 +69,7 @@ function CachePanel({ cache, access, theme }: { cache: CacheView; access: Access
   const index = hovered ?? picked
   const [set, way] = [Math.floor(index / ways), index % ways]
   const line = lines[index] as number
-  const history = events.filter((e) => (state[index] ? e.line === line : (e.line & (sets - 1)) === set)).slice(-4).reverse()
+  const history = events.filter((e) => (state[index] ? e.line === line : (e.line & (sets - 1)) === set)).slice(-6).reverse()
   const total = stats.hits + stats.misses
   const readable = sets * ways <= READABLE
   const move = (event: KeyboardEvent) => {

@@ -248,7 +248,7 @@ details table { margin-top: var(--s1); }
   .top-actions { margin-left: auto; }
   .predictors, .lab { grid-template-columns: minmax(0, 1fr); }
   .cache-L2 .sets { --columns: 16; }
-  .line p { min-height: 4lh; }
+  .line p { min-height: 5lh; }
 }
 @media (max-width: 700px) {
   .top, main, footer, .shortcuts { padding-left: var(--s4); padding-right: var(--s4); }
