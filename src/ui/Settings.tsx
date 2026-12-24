@@ -1,13 +1,7 @@
 import { defaultCaches, PREDICTORS, REPLACEMENTS, type CacheHierarchyConfig, type MachineConfig, type PredictorKind, type Replacement } from '../core/index.ts'
-import { PREDICTOR_NAMES } from './names.ts'
+import { SMALL_CACHES } from './desk.ts'
+import { bytes, PREDICTOR_NAMES } from './names.ts'
 
-const TINY_CACHES: CacheHierarchyConfig = {
-  ...defaultCaches,
-  line: 16,
-  l1i: { size: 256, ways: 2, replacement: 'lru' },
-  l1d: { size: 256, ways: 2, replacement: 'lru' },
-  l2: { size: 2048, ways: 4, replacement: 'lru' },
-}
 const BTBS: Record<string, MachineConfig['btb']> = {
   none: null, '64 entries': { entries: 64, ways: 2 }, '512 entries': { entries: 512, ways: 4 }, ideal: 'ideal',
 }
@@ -19,15 +13,14 @@ interface Props {
   onChange: (config: MachineConfig) => void
 }
 
-export function Settings({ config, onChange }: Props) {
+function Settings({ config, onChange }: Props) {
   const set = (change: Partial<MachineConfig>) => { onChange({ ...config, ...change }) }
   const { caches } = config
   const setCaches = (change: Partial<CacheHierarchyConfig>) => { if (caches) set({ caches: { ...caches, ...change } }) }
   const btb = btbName(config.btb)
-  const cacheSize = caches === null ? 'ideal' : caches.l1d.size === 256 ? 'tiny' : 'default'
+  const cacheSize = caches === null ? 'ideal' : caches.line === SMALL_CACHES.line ? 'tiny' : 'default'
   return (
-    <fieldset className="settings">
-      <legend>Machine</legend>
+    <fieldset className="settings" aria-label="Machine">
       <label>Predictor
         <select value={config.predictor.kind} onChange={(e) => { set({ predictor: { ...config.predictor, kind: e.target.value as PredictorKind } }) }}>
           {PREDICTORS.map((kind) => <option key={kind} value={kind}>{PREDICTOR_NAMES[kind]}</option>)}
@@ -36,7 +29,7 @@ export function Settings({ config, onChange }: Props) {
       <label>Budget
         <select value={config.predictor.bytes} onChange={(e) => { set({ predictor: { ...config.predictor, bytes: Number(e.target.value) } }) }}>
           {[...new Set([256, 1024, 4096, 16384, 65536, config.predictor.bytes])].sort((a, b) => a - b)
-            .map((n) => <option key={n} value={n}>{n < 1024 ? `${n} B` : `${n / 1024} KiB`}</option>)}
+            .map((n) => <option key={n} value={n}>{bytes(n)}</option>)}
         </select>
       </label>
       <label>Extra fetch stages
@@ -55,7 +48,7 @@ export function Settings({ config, onChange }: Props) {
         </select>
       </label>
       <label>Caches
-        <select value={cacheSize} onChange={(e) => { set({ caches: { ideal: null, default: defaultCaches, tiny: TINY_CACHES }[e.target.value] ?? null }) }}>
+        <select value={cacheSize} onChange={(e) => { set({ caches: { ideal: null, default: defaultCaches, tiny: SMALL_CACHES }[e.target.value] ?? null }) }}>
           <option value="ideal">ideal, never miss</option>
           <option value="default">16 KiB L1, 128 KiB L2</option>
           <option value="tiny">256 B L1, 2 KiB L2</option>
@@ -81,5 +74,23 @@ export function Settings({ config, onChange }: Props) {
         </>
       )}
     </fieldset>
+  )
+}
+
+/** The machine in one row. The settings open under it. */
+export function Machine({ config, onChange }: Props) {
+  const { predictor, frontEndDepth, btb, ras, caches } = config
+  const facts = [
+    `${PREDICTOR_NAMES[predictor.kind]}, ${bytes(predictor.bytes)}`,
+    `${frontEndDepth} extra fetch stage${frontEndDepth === 1 ? '' : 's'}`,
+    btb === null ? 'no target buffer' : btb === 'ideal' ? 'ideal target buffer' : `${btb.entries}-entry target buffer`,
+    ras ? `${ras}-entry return stack` : 'no return stack',
+    caches ? `${bytes(caches.l1d.size)} L1, ${bytes(caches.l2.size)} L2` : 'ideal caches',
+  ]
+  return (
+    <details className="machine">
+      <summary><b>Machine</b><span className="machine-facts">{facts.map((f) => <span key={f}>{f}</span>)}</span><u>Change</u></summary>
+      <Settings config={config} onChange={onChange} />
+    </details>
   )
 }

@@ -1,42 +1,48 @@
 /*
- * Every color, size, space and duration of the site.
+ * Every color, font, size, space and duration of the site.
  *
- * The look is a printed timing sheet: ruled lines, plain paper, data set in monospace. Color has one job.
- * Blue is progress, from pale (just fetched) to deep (finished). Any other hue is a cycle lost, and each
- * cause keeps its hue and its letter on every screen.
+ * The look is an annotated listing: a white sheet, navy ink, and notes written in between the lines in the
+ * serif of a book. Color has one job. Blue is progress, from pale (just fetched) to deep (finished). Any
+ * other hue is a cycle lost, and each cause keeps its hue and its letter on every screen.
+ *
+ * The fonts are Source Serif 4 and Source Code Pro, cut down to Latin and renamed. See fonts/README.md.
  */
+@font-face { font-family: 'rv-lab Serif'; src: url('./fonts/serif.woff2') format('woff2'); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'rv-lab Serif'; src: url('./fonts/serif-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'rv-lab Mono'; src: url('./fonts/mono.woff2') format('woff2'); font-weight: 400 700; font-style: normal; font-display: swap; }
+
 :root {
   color-scheme: light;
   --surface: #ffffff;
-  --page: #f6f7f9;
-  --tint: #e8f0fb;
-  --ink: #191919;
-  --ink-2: #5c6068;
-  --line: #e4e6ea;
-  --line-strong: #bfc4cc;
-  --accent: #1b64be;
-  --accent-hover: #0f4a96;
+  --page: #ffffff;
+  --tint: #eef0fd;
+  --ink: #14213d;
+  --ink-2: #51607d;
+  --line: #dde2ec;
+  --line-strong: #b3bccf;
+  --accent: #2f3fc4;
+  --accent-hover: #1f2c94;
   --on-accent: #ffffff;
   --bad-ink: #b3261e;
   --bad-tint: #fdeceb;
 
-  --stage-IF: #cce3fd;
-  --stage-F: #b6d5f8;
-  --stage-ID: #9dc8f7;
-  --stage-EX: #6aabf1;
-  --stage-MEM: #338ced;
-  --stage-WB: #1b64be;
-  --on-stage: #191919;
-  --on-stage-MEM: #0b0b0b;
+  --stage-IF: #e3e7fd;
+  --stage-F: #d2d9fb;
+  --stage-ID: #b7c1f7;
+  --stage-EX: #94a2f0;
+  --stage-MEM: #4f5fd6;
+  --stage-WB: #2a37a8;
+  --on-stage: #14213d;
+  --on-stage-MEM: #ffffff;
   --on-stage-WB: #ffffff;
 
-  --cause-base: #257de0;
+  --cause-base: #4358d8;
   --cause-id-redirect: #f47230;
   --cause-icache: #00b894;
   --cause-load-use: #f2a600;
   --cause-serialize: #ee7fac;
   --cause-dcache: #008a17;
-  --cause-muldiv: #6a4ce2;
+  --cause-muldiv: #8b3f7f;
   --cause-mispredict: #ec4647;
   --cause-startup: #a3a8b0;
   --on-cause-base: #ffffff;
@@ -49,9 +55,9 @@
   --on-cause-mispredict: #0b0b0b;
   --on-cause-startup: #0b0b0b;
 
-  --cell-empty: #e4e6ea;
+  --cell-empty: #dde2ec;
   --cell-low: #ec4647;
-  --cell-high: #257de0;
+  --cell-high: #4358d8;
 
   --series-1: #257de0;
   --series-2: #f47230;
@@ -62,14 +68,26 @@
   --series-7: #6a4ce2;
   --series-8: #ec4647;
 
-  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  /* The serif is for what a person would say: explanations, comments, headings. The interface face is for what gets pressed or looked up. */
+  --serif: 'rv-lab Serif', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'rv-lab Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
   --text-s: 0.8125rem;
+  --text-xs: 0.6875rem;
+  --text-code: 0.8125rem;
   --text-m: 0.9375rem;
+  --text-label: 0.75rem;
+  --text: 1rem;
+  --text-rate: 1.25rem;
+  --text-figure: 1.5rem;
+  --text-note-small: 1.125rem;
+  --code-line: 1.25rem;
   --text-l: 1.0625rem;
-  --text-xl: 1.75rem;
+  --text-note: 1.375rem;
+  --text-xl: 1.625rem;
 
   --s1: 0.25rem;
+  --s15: 0.375rem;
   --s2: 0.5rem;
   --s3: 0.75rem;
   --s4: 1rem;
@@ -78,48 +96,81 @@
   --radius: 4px;
   --shadow: 0 4px 12px rgb(0 0 0 / 0.12);
   --control: 2.125rem;
+  --bit: 1.5rem;
+  --tap: 1.75rem;
+  --key: 1.05rem;
+  --bar: 1.25rem;
+  --registers: 20rem;
+  --listing: 25rem;
+  --line-number: 2.75rem;
+  --code: 15rem;
+  --cache-line: 2.5rem;
+  --field-address: 7.5rem;
+  --field: 5rem;
+  --bar-name: 9.5rem;
+  --bar-name-long: 15rem;
+  --measure-wide: 72rem;
+  --plot: 52rem;
+  --bar-total: 3.5rem;
+  --arrow: 5px;
+  --measure: 70ch;
+
+  /* The pipeline diagram. The canvas reads these too, so they are plain pixels. */
+  --sheet: clamp(24rem, 100vh - 18.75rem, 48rem);
+  --diagram-row: 23px;
+  --diagram-head: 38px;
+  --diagram-gutter: 36px;
+  --diagram-name: 232px;
+  --diagram-comment: 312px;
+  --diagram-cell: 27px;
+  --diagram-cell-text: 10px;
+  --diagram-code-text: 13px;
+  --diagram-comment-text: 15px;
+  --diagram-number-text: 11px;
+
   --quick: 120ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --line-clean: #b7c1f7;
+  --line-dirty: #2a37a8;
 }
-
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --surface: #17191c;
-    --page: #0e1012;
-    --tint: #1f2a3a;
-    --ink: #eceef1;
-    --ink-2: #a1a7b0;
-    --line: #2b2f35;
-    --line-strong: #4a505a;
-    --accent: #84b9f3;
-    --accent-hover: #b6d5f8;
-    --on-accent: #0b0b0b;
+    --surface: #0f1730;
+    --page: #0f1730;
+    --tint: #1d2750;
+    --ink: #e8ecf8;
+    --ink-2: #a9b4d0;
+    --line: #2b3658;
+    --line-strong: #4b5a88;
+    --accent: #aab6ff;
+    --accent-hover: #d3daff;
+    --on-accent: #0f1730;
     --bad-ink: #ff9b93;
-    --bad-tint: #3a1d1c;
-    --stage-IF: #0e3d7e;
-    --stage-F: #0f4a96;
-    --stage-ID: #1757ac;
-    --stage-EX: #2370cd;
-    --stage-MEM: #519ced;
-    --stage-WB: #b6d5f8;
+    --bad-tint: #3d1c2b;
+    --stage-IF: #243068;
+    --stage-F: #2b3a7c;
+    --stage-ID: #374893;
+    --stage-EX: #4a5db8;
+    --stage-MEM: #93a2f5;
+    --stage-WB: #d3daff;
     --on-stage: #ffffff;
-    --on-stage-WB: #0b0b0b;
-    --cause-base: #338ced;
+    --on-stage-WB: #0f1730;
+    --cause-base: #7f90f0;
     --cause-id-redirect: #e76624;
     --cause-icache: #00a888;
     --cause-load-use: #d28e05;
     --cause-serialize: #e24d8b;
     --cause-dcache: #0aac23;
-    --cause-muldiv: #9887ef;
+    --cause-muldiv: #b56fd0;
     --cause-mispredict: #eb6263;
     --cause-startup: #7b818b;
     --on-cause-base: #0b0b0b;
     --on-cause-dcache: #0b0b0b;
     --on-cause-muldiv: #0b0b0b;
-    --cell-empty: #2b2f35;
+    --cell-empty: #2b3658;
     --cell-low: #eb6263;
-    --cell-high: #519ced;
+    --cell-high: #7f90f0;
     --series-1: #338ced;
     --series-2: #e76624;
     --series-3: #00a888;
@@ -128,47 +179,50 @@
     --series-6: #0aac23;
     --series-7: #9887ef;
     --series-8: #eb6263;
+    --on-stage-MEM: #0f1730;
+    --line-clean: #374893;
+    --line-dirty: #d3daff;
   }
 }
 
 /* The same values again, for readers who pick dark themselves. A test keeps the two in step. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --surface: #17191c;
-  --page: #0e1012;
-  --tint: #1f2a3a;
-  --ink: #eceef1;
-  --ink-2: #a1a7b0;
-  --line: #2b2f35;
-  --line-strong: #4a505a;
-  --accent: #84b9f3;
-  --accent-hover: #b6d5f8;
-  --on-accent: #0b0b0b;
+  --surface: #0f1730;
+  --page: #0f1730;
+  --tint: #1d2750;
+  --ink: #e8ecf8;
+  --ink-2: #a9b4d0;
+  --line: #2b3658;
+  --line-strong: #4b5a88;
+  --accent: #aab6ff;
+  --accent-hover: #d3daff;
+  --on-accent: #0f1730;
   --bad-ink: #ff9b93;
-  --bad-tint: #3a1d1c;
-  --stage-IF: #0e3d7e;
-  --stage-F: #0f4a96;
-  --stage-ID: #1757ac;
-  --stage-EX: #2370cd;
-  --stage-MEM: #519ced;
-  --stage-WB: #b6d5f8;
+  --bad-tint: #3d1c2b;
+  --stage-IF: #243068;
+  --stage-F: #2b3a7c;
+  --stage-ID: #374893;
+  --stage-EX: #4a5db8;
+  --stage-MEM: #93a2f5;
+  --stage-WB: #d3daff;
   --on-stage: #ffffff;
-  --on-stage-WB: #0b0b0b;
-  --cause-base: #338ced;
+  --on-stage-WB: #0f1730;
+  --cause-base: #7f90f0;
   --cause-id-redirect: #e76624;
   --cause-icache: #00a888;
   --cause-load-use: #d28e05;
   --cause-serialize: #e24d8b;
   --cause-dcache: #0aac23;
-  --cause-muldiv: #9887ef;
+  --cause-muldiv: #b56fd0;
   --cause-mispredict: #eb6263;
   --cause-startup: #7b818b;
   --on-cause-base: #0b0b0b;
   --on-cause-dcache: #0b0b0b;
   --on-cause-muldiv: #0b0b0b;
-  --cell-empty: #2b2f35;
+  --cell-empty: #2b3658;
   --cell-low: #eb6263;
-  --cell-high: #519ced;
+  --cell-high: #7f90f0;
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -177,4 +231,21 @@
   --series-6: #0aac23;
   --series-7: #9887ef;
   --series-8: #eb6263;
+  --on-stage-MEM: #0f1730;
+  --line-clean: #374893;
+  --line-dirty: #d3daff;
+}
+
+/* Narrower windows. The comments give way first, then the names and cells get smaller. */
+@media (max-width: 1240px) {
+  :root { --sheet: clamp(22rem, 100vh - 21rem, 48rem); }
+}
+@media (max-width: 1147px) {
+  :root { --diagram-name: 222px; --diagram-comment: 0px; }
+}
+@media (max-width: 700px) {
+  :root { --sheet: clamp(24rem, 100vh - 12rem, 36rem); }
+}
+@media (max-width: 560px) {
+  :root { --diagram-gutter: 24px; --diagram-name: 150px; --diagram-cell: 24px; --diagram-cell-text: 9px; --diagram-code-text: 11px; --diagram-number-text: 10px; }
 }

@@ -1,45 +1,65 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CpiCause } from '../core/index.ts'
 import type { View } from '../worker/session.ts'
 import { CAUSE_INFO, causeColor, infoOf } from './causes.ts'
-import { count, hex, percent, REGISTER_NAMES } from './names.ts'
+import type { Listing } from './listing.ts'
+import { count, hex, percent, REGISTER_NAMES, STAGE_NAMES } from './names.ts'
 
 /** What every stage holds in the coming cycle. */
-export function Stages({ view }: { view: View }) {
+export function Stages({ view, listing }: { view: View; listing: Listing | null }) {
   return (
-    <ol className="stages" aria-label="Pipeline stages">
-      {view.stages.map((s) => (
-        <li key={s.name} className={s.pc === null ? 'bubble' : undefined} data-stage={s.name.startsWith('F') ? 'F' : s.name}>
-          <b>{s.name}</b>
-          <span>{s.pc === null ? `empty: ${infoOf(s.cause).label.toLowerCase()}` : s.text}</span>
-        </li>
-      ))}
-    </ol>
+    <section aria-labelledby="stages-title">
+      <h2 id="stages-title">{view.halted === null ? `In the pipeline in cycle ${count(view.cycle + 1)}` : 'In the pipeline at the end'}</h2>
+      <ol className="stages">
+        {view.stages.map((s) => (
+          <li key={s.name} className={s.pc === null ? 'bubble' : undefined} data-stage={s.name.startsWith('F') ? 'F' : s.name}>
+            <b>{s.name}</b> <small>{STAGE_NAMES[s.name as keyof typeof STAGE_NAMES] ?? 'still fetching'}</small>
+            <span>{s.pc === null ? `empty: ${infoOf(s.cause).label.toLowerCase()}` : (listing?.nameAt(s.pc, s.text) ?? s.text)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 
+/** What the cells of the diagram mean. */
+export function DiagramKey({ tip }: { tip: boolean }) {
+  return (
+    <div className="diagram-key">
+      <ul className="legend" aria-label="Stages of the pipeline">
+        <li>Stages:</li>
+        {Object.entries(STAGE_NAMES).map(([name, meaning]) => (
+          <li key={name}><i className="key stage" data-stage={name}>{name}</i>{meaning}{name === 'IF' && ', and F1 up while it goes on'}</li>
+        ))}
+        {tip && <li className="tip">Choose any cell to have it explained.</li>}
+      </ul>
+      <ul className="legend" aria-label="Reasons for lost cycles">
+        <li>Lost cycles:</li>
+        {CAUSE_INFO.filter((c) => c.mark).map(({ cause, label, meaning }) => <li key={cause} title={meaning}><CauseMark cause={cause} />{label}</li>)}
+      </ul>
+    </div>
+  )
+}
+
+function CauseMark({ cause }: { cause: CpiCause }) {
+  return <i className="key" style={{ background: causeColor(cause), color: `var(--on-cause-${cause})` }} aria-hidden="true">{infoOf(cause).mark}</i>
+}
+
+/** One bar, lettered like the diagram, and the same numbers in words. */
 export function CpiStack({ view }: { view: View }) {
   const { stack, cycle, retired } = view
   const present = CAUSE_INFO.filter(({ cause }) => stack[cause] > 0)
   return (
-    <section className="cpi" aria-labelledby="cpi-title">
-      <h2 id="cpi-title">Where cycles went</h2>
-      <p className="cpi-total">
-        <strong>{retired ? (cycle / retired).toFixed(2) : '–'}</strong> cycles per instruction
-      </p>
+    <section className="cpi" aria-label="Where cycles went">
+      <h2><strong>{retired ? (cycle / retired).toFixed(2) : '–'}</strong> cycles per instruction</h2>
       <div className="stack" aria-hidden="true">
-        {present.map(({ cause }) => <i key={cause} style={{ flexGrow: stack[cause], background: causeColor(cause) }} />)}
+        {present.map(({ cause, mark }) => <i key={cause} style={{ flexGrow: stack[cause], background: causeColor(cause), color: `var(--on-cause-${cause})` }}>{mark}</i>)}
       </div>
-      <table>
-        <tbody>
-          {present.map(({ cause, label, mark, meaning }) => (
-            <tr key={cause} title={meaning}>
-              <th scope="row"><i className="key" style={{ background: causeColor(cause), color: `var(--on-cause-${cause})` }} aria-hidden="true">{mark}</i>{label}</th>
-              <td>{count(stack[cause])}</td>
-              <td>{percent(stack[cause], cycle)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="legend">
+        {present.map(({ cause, label, meaning }) => (
+          <li key={cause} title={meaning}><CauseMark cause={cause} />{label} <b>{percent(stack[cause], cycle)}</b> <span>{count(stack[cause])}</span></li>
+        ))}
+      </ul>
     </section>
   )
 }

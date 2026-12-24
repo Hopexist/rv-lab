@@ -120,3 +120,39 @@ Newest phase last. Each entry records the gate result as measured, and the choic
 - After each merge, delete the merged branch, so that GitHub points the next pull request at `main`. Check that its base says `main` before merging it.
 - The live site is built from `main`, so it stays on the Phase 1 page until then.
 - On GitHub, set the repository's description and topics, and upload `public/social.png` as the social preview.
+
+## Redesign: annotated listing
+
+**Done**
+- Design A, chosen by the owner from three mockups, on all four screens in light and dark. The explanation is written in under the instructions it is about, with an arrow to the chosen cycle.
+- The Caches screen opens on a sorting program with small caches, at a cycle where the data cache misses and L2 hits. The sentence, the marks and the key are all made from that one access. The example comes back on leaving, unless something was changed.
+- Source Serif 4 and Source Code Pro are in the repository as three woff2 files, 69,348 bytes in all, with their licenses. They are cut down to Latin and renamed, as the license asks.
+- All page logic is now in `src/ui/desk.ts`, which needs no browser. That made tests possible for the opening mispredict, assembly errors, settings changes, share links and the Caches opening. There are 26 new tests, 727 in all.
+- 10 planted bugs were all caught in the end. Two got past the first version of the tests, which were then extended.
+
+**Measured**
+- Four screens at 1440, 1024 and 390 px, light and dark, in Chromium, Firefox and WebKit: 72 page views with no sideways overflow, clipped text, console errors, text contrast under 4.5:1 or requests to other hosts.
+- At 1440x900 the diagram ends at 729 px and the explanation at 532 px.
+- MEM has 3.5 px free on each side of its cell, and 2.9 px on a phone.
+- 61 checks of the controls, shortcuts and hover behavior pass in each of the three browsers.
+- Scrolling the 164,618-cycle matmul run in headless Edge: median 6.9 to 8.9 ms per frame over several runs, worst 22.4 ms, no task over 50 ms. The old site on the same computer: median 6.9 ms, worst 10.5 ms.
+
+**Walkthrough: problems found and fixed**
+1. The stage names were never explained. The key now says what each one does.
+2. Nothing said that cells can be chosen.
+3. On a phone the explanation ran off the bottom of the screen, and the chosen cycle could be off to the side.
+4. Fetches past the end of the program were shown as `.word 0x00000000`. They now say "(past the end)".
+5. The Predictors screen and the stage strip showed instructions as the simulator writes them, not as the program does.
+6. A longer line description on the Caches screen moved the page under the finger, so a tap missed.
+7. After a change of cache size, the old results flashed up first.
+8. The key for the 16 KiB caches showed marks that are not drawn there.
+9. Going back to the start left the explanation box in the middle of an empty diagram.
+10. The two line charts filled half the page each, one above the other. They now sit side by side, and the breakdown bars carry the letters of the diagram.
+
+A rerun of the browser checks also found that Safari's engine often opened with the explanation out of view at 1024 px (36 of 40 tries). The note was measured before the page had its width. After the fix it was in view in 216 of 216 tries over the three browsers and widths.
+
+**Decisions**
+- Buttons, menus and small labels use the system's sans. Next to the serif version, small labels were crisper and controls were easier to tell from prose.
+- Only the latest access is marked in the caches. L2 is marked only if that same access went there.
+- A change of settings while paused returns to the same cycle. It used to go back to the start.
+- Next mispredict, pressed on the Caches or Predictors screen, now opens the Pipeline screen on what it found. Before, nothing visible happened there.

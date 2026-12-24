@@ -1,145 +1,90 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { assemble, defaultCaches, type MachineConfig } from '../core/index.ts'
-import type { Selection } from '../worker/protocol.ts'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import type { MachineConfig } from '../core/index.ts'
 import type { DiagramRow } from '../worker/session.ts'
 import { Caches } from './Caches.tsx'
-import { CAUSE_INFO, causeColor } from './causes.ts'
+import { Desk, TABS, type Tab } from './desk.ts'
 import { Diagram } from './Diagram.tsx'
-import { Editor } from './Editor.tsx'
+import { goToPlace } from './Editor.tsx'
 import { Lab } from './Lab.tsx'
-import { CpiStack, MemoryView, Registers, Stages } from './Machine.tsx'
+import { CpiStack, DiagramKey, MemoryView, Registers, Stages } from './Machine.tsx'
 import { count } from './names.ts'
 import { Predictors } from './Predictors.tsx'
-import { EXAMPLE, PROGRAMS } from './programs.ts'
-import { Settings } from './Settings.tsx'
-import { encodeShare, siteConfig, type Shared } from './share.ts'
-import { useSimulator } from './useSimulator.ts'
+import { Program } from './Program.tsx'
+import { PROGRAMS } from './programs.ts'
+import { explained } from './rows.ts'
+import { Machine } from './Settings.tsx'
+import { encodeShare } from './share.ts'
 import { useTheme } from './useTheme.ts'
-
-const TABS = ['Pipeline', 'Caches', 'Predictors', 'Benchmarks'] as const
-type Tab = (typeof TABS)[number]
 
 const SHORTCUTS = [
   ['Space', 'Run or pause'], ['→', 'Next cycle'], ['←', 'Previous cycle'], ['N', 'Next instruction to finish'],
   ['M', 'Next mispredict'], ['R', 'Back to the start'], ['?', 'Show or hide this list'],
 ] as const
 
-/** `shared` is the program and settings from a link, if the page was opened with one. */
-export function App({ shared = null }: { shared?: Shared | null }) {
-  const { state, found, diagnostics, failure, send, load, watch } = useSimulator()
+export function App({ desk: given }: { desk?: Desk }) {
+  const [desk] = useState(() => given ?? new Desk(null))
+  const { tab, sim, diagnostics, failure, program, source, listing, config, selected, message, seeking, run } =
+    useSyncExternalStore(desk.subscribe, desk.get, desk.get)
   const { theme, palette, next: nextTheme } = useTheme()
-  const [tab, setTab] = useState<Tab>('Pipeline')
-  const [program, setProgram] = useState(shared ? '' : EXAMPLE)
-  const [source, setSource] = useState(shared?.source ?? (PROGRAMS.get(EXAMPLE) as string))
-  const [loadedSource, setLoadedSource] = useState(source)
-  const [config, setConfig] = useState<MachineConfig>(shared?.config ?? siteConfig)
-  const [diagram, setDiagram] = useState<{ first: number | null; count: number }>({ first: null, count: 24 })
-  const [memory, setMemory] = useState(0x80100000)
-  const [selected, setSelected] = useState<Selection | null>(null)
   const [hovered, setHovered] = useState<DiagramRow | null>(null)
   const [help, setHelp] = useState(false)
-  const [message, setMessage] = useState('')
+  const [editing, setEditing] = useState(false)
 
-  /** Restarts the program, and runs it if asked. */
-  const start = useCallback((nextSource: string, nextConfig: MachineConfig, run: boolean) => {
-    setSource(nextSource)
-    setLoadedSource(nextSource)
-    setConfig(nextConfig)
-    setSelected(null)
-    setMessage('')
-    load(nextSource, nextConfig)
-    if (run) send({ type: 'run' })
-  }, [load, send])
-
-  // The first screen shows a finished run.
-  useEffect(() => {
-    load(shared?.source ?? (PROGRAMS.get(EXAMPLE) as string), shared?.config ?? siteConfig)
-    send({ type: 'run' })
-  }, [load, send, shared])
-  useEffect(() => { watch({ diagram, memory, selected }) }, [watch, diagram, memory, selected])
-
-  const [answered, setAnswered] = useState(found)
-  if (found !== answered) {
-    setAnswered(found)
-    if (found?.selection) setSelected(found.selection)
-    setMessage(found?.selection ? '' : 'No mispredicts so far. Run further, or try a program with less regular branches.')
-  }
-
-  // The first screen explains a mispredict straight away, so nobody has to go looking for one.
-  const greeted = useRef(shared !== null)
-  const done = state?.view.halted != null
-  useEffect(() => {
-    if (greeted.current || !done) return
-    greeted.current = true
-    send({ type: 'find-mispredict', after: 0 })
-  }, [done, send])
-
-  const view = state?.view
-  const running = state?.running ?? false
-  const finished = view?.halted != null
-  const edited = source !== loadedSource
-  /** The program did not assemble, so what is on screen belongs to the one before it. */
-  const broken = !edited && diagnostics.length > 0
-  const status = failure ?? (broken ? 'The program did not assemble. Fix the lines listed under the editor. The rest still shows the last program that ran.'
-    : message || (running ? 'Running' : (view?.halted ?? 'Paused')))
+  const view = sim?.view
+  const running = sim?.running ?? false
+  const { finished, edited, broken } = desk
+  const wrong = diagnostics[0]
+  const status = failure ?? (wrong ? `Line ${wrong.line} does not assemble: ${wrong.message}. The rest of the page still shows the last program that ran.`
+    : message || (seeking !== null ? `Running to cycle ${count(seeking)}` : running ? 'Running' : (view?.halted ?? 'Paused')))
   const toggleRun = useCallback(() => {
-    if (running) send({ type: 'pause' })
-    else if (edited || finished) start(source, config, true)
-    else send({ type: 'run' })
-  }, [running, edited, finished, send, start, source, config])
-  const nextMispredict = useCallback(() => { send({ type: 'find-mispredict', after: selected?.seq ?? 0 }) }, [send, selected])
+    desk.toggleRun()
+    setEditing(false)
+  }, [desk])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
-      if (event.ctrlKey || event.metaKey || event.altKey || target.closest('textarea, select, input:not([type=range], [type=checkbox])')) return
+      if (event.ctrlKey || event.metaKey || event.altKey || target.closest('textarea, select, input:not([type=range], [type=checkbox], [type=radio])')) return
       if (event.key === ' ' && target.closest('button, summary, a, input')) return // Space presses the button
       const act: Record<string, () => void> = {
         ' ': toggleRun,
-        ArrowRight: () => { send({ type: 'step', cycles: 1 }) },
-        ArrowLeft: () => { send({ type: 'back', cycles: 1 }) },
-        n: () => { send({ type: 'step-instruction' }) },
-        m: nextMispredict,
-        r: () => { send({ type: 'reset' }) },
+        ArrowRight: () => { desk.move({ type: 'step', cycles: 1 }) },
+        ArrowLeft: () => { desk.move({ type: 'back', cycles: 1 }) },
+        n: () => { desk.move({ type: 'step-instruction' }) },
+        m: desk.nextMispredict,
+        r: () => { desk.move({ type: 'reset' }) },
         '?': () => { setHelp((h) => !h) },
       }
       const run = act[event.key.length === 1 ? event.key.toLowerCase() : event.key]
-      if (!run || (target.closest('[role=tablist], input') && event.key.startsWith('Arrow'))) return
+      if (!run || (target.closest('[role=tablist], [role=grid], input') && event.key.startsWith('Arrow'))) return
       event.preventDefault()
       run()
     }
     addEventListener('keydown', onKey)
     return () => { removeEventListener('keydown', onKey) }
-  }, [toggleRun, nextMispredict, send])
+  }, [toggleRun, desk])
 
   const share = async () => {
     const link = `${location.origin}${location.pathname}#${encodeShare({ source, config })}`
     history.replaceState(null, '', link)
     try {
       await navigator.clipboard.writeText(link)
-      setMessage('Link copied. It holds the program and the settings.')
+      desk.say('Link copied. It holds the program and the settings.')
     } catch {
-      setMessage('The link is in the address bar. It holds the program and the settings.')
+      desk.say('The link is in the address bar. It holds the program and the settings.')
     }
   }
 
-  const lines = useMemo(() => {
-    try {
-      return assemble(loadedSource).lines
-    } catch {
-      return []
-    }
-  }, [loadedSource])
-  const focusRow = hovered ?? state?.rows.find((r) => r.seq === selected?.seq)
-  const highlight = focusRow && !edited ? (lines[(focusRow.pc - 0x80000000) / 4] ?? 0) : 0
-  const onWindow = useCallback((first: number | null, rows: number) => {
-    setDiagram((d) => (d.first === first && d.count === rows ? d : { first, count: rows }))
-  }, [])
+  const { group, culprit } = useMemo(() => explained(sim?.rows ?? [], selected), [sim, selected])
+  const lineOf = (row: DiagramRow | undefined) => row && listing?.lineAt(row.pc)?.number
+  const here = new Set((hovered ? [hovered] : group).flatMap((r) => lineOf(r) ?? []))
+  const explanation = selected && sim?.explanation ? listing?.pieces(sim.explanation) : null
 
   return (
     <>
       <header className="top">
         <h1>rv-lab</h1>
+        <Tabs tab={tab} onTab={desk.open} />
         <p>A RISC-V processor you can watch, one cycle at a time</p>
         <div className="top-actions">
           <button type="button" onClick={() => void share()}>Copy link</button>
@@ -152,59 +97,63 @@ export function App({ shared = null }: { shared?: Shared | null }) {
           {SHORTCUTS.map(([key, meaning]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{meaning}</dd></div>)}
         </dl>
       )}
-      <Tabs tab={tab} onTab={setTab} />
 
       <main id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'Benchmarks' ? <Lab /> : (
           <>
             <div className="controls">
-              <label>Program
-                <select value={program} onChange={(e) => {
-                  setProgram(e.target.value)
-                  start(PROGRAMS.get(e.target.value) ?? source, config, true)
-                }}>
-                  {!program && <option value="">your program</option>}
-                  {[...PROGRAMS.keys()].map((name) => <option key={name}>{name}</option>)}
-                </select>
-              </label>
+              <select aria-label="Program" value={program} onChange={(e) => {
+                setEditing(false)
+                desk.choose(e.target.value)
+              }}>
+                {!program && <option value="">your program</option>}
+                {[...PROGRAMS.keys()].map((name) => <option key={name}>{name}</option>)}
+              </select>
               <button type="button" className="primary" onClick={toggleRun}>{running ? 'Pause' : edited ? 'Assemble and run' : finished ? 'Run again' : 'Run'}</button>
-              <button type="button" onClick={() => { send({ type: 'back', cycles: 1 }) }} disabled={broken || !view?.cycle}>Step back</button>
-              <button type="button" onClick={() => { send({ type: 'step', cycles: 1 }) }} disabled={broken || finished}>Step</button>
-              <button type="button" onClick={() => { send({ type: 'reset' }) }} disabled={broken}>Reset</button>
-              <button type="button" onClick={nextMispredict} disabled={broken}>Next mispredict</button>
+              <button type="button" onClick={() => { desk.move({ type: 'back', cycles: 1 }) }} disabled={broken || !view?.cycle}>Step back</button>
+              <button type="button" onClick={() => { desk.move({ type: 'step', cycles: 1 }) }} disabled={broken || finished}>Step</button>
+              <button type="button" onClick={() => { desk.move({ type: 'reset' }) }} disabled={broken}>Reset</button>
+              <button type="button" onClick={desk.nextMispredict} disabled={broken}>Next mispredict</button>
               {view && (
                 <label className="timeline">
                   <span>Cycle <output>{count(view.cycle)}</output> of {count(view.maxCycle)}</span>
-                  <input type="range" disabled={broken} min={0} max={view.maxCycle} value={view.cycle} onChange={(e) => { send({ type: 'go-to', cycle: Number(e.target.value) }) }} />
+                  <input type="range" disabled={broken} min={0} max={view.maxCycle} value={view.cycle} onChange={(e) => { desk.move({ type: 'go-to', cycle: Number(e.target.value) }) }} />
                 </label>
               )}
-              <p className="status" role="status">{status}</p>
             </div>
-            <Settings config={config} onChange={(next) => { start(source, next, finished || running) }} />
-            {view && state && tab === 'Pipeline' && (
-              <div className="workbench">
-                <Editor source={source} diagnostics={edited ? [] : diagnostics} highlight={highlight}
-                  onChange={(text) => { setSource(text); setProgram('') }} />
-                <div className="stage">
-                  <Diagram rows={state.rows} firstSeq={view.firstSeq} lastSeq={view.lastSeq} now={finished ? -1 : view.cycle + 1}
-                    selected={selected} hovered={hovered?.seq ?? null} theme={palette} onSelect={setSelected} onHover={setHovered} onWindow={onWindow} />
-                  <ul className="legend">
-                    {CAUSE_INFO.filter((c) => c.mark).map(({ cause, label, mark, meaning }) => (
-                      <li key={cause} title={meaning}><i className="key" style={{ background: causeColor(cause), color: `var(--on-cause-${cause})` }}>{mark}</i>{label}</li>
-                    ))}
-                  </ul>
-                  <p className="explanation" aria-live="polite">{state.explanation ?? 'Choose any cell to see what happened in that cycle, or press Next mispredict.'}</p>
-                  <Stages view={view} />
-                </div>
-                <div className="side">
-                  <CpiStack view={view} />
+            <div className="machine-row">
+              <Machine config={config} onChange={desk.configure} />
+              <p className={wrong || failure ? 'status bad' : 'status'} role="status">{status}
+                {wrong && tab === 'Pipeline' && <button type="button" onClick={() => { goToPlace(wrong) }}>Go to line {wrong.line}</button>}
+              </p>
+            </div>
+            {view && tab === 'Pipeline' && (
+              <>
+                <Diagram rows={sim.rows} listing={listing} firstSeq={view.firstSeq} lastSeq={view.lastSeq} now={finished ? -1 : view.cycle + 1}
+                  selected={selected} hovered={hovered?.seq ?? null} theme={palette} run={run} onSelect={desk.select} onHover={setHovered}
+                  onWindow={(first, rows) => { desk.look({ first, count: rows }) }}>
+                  <p className="explanation" aria-live="polite">
+                    {explanation?.map(({ code, text }, i) => (code ? <code key={i}>{text}</code> : text))
+                      ?? (broken ? 'Fix the program and run it to have cycles explained again.' : 'Choose any cell to see what happened in that cycle, or press Next mispredict.')}
+                  </p>
+                </Diagram>
+                <DiagramKey tip={!broken} />
+                <CpiStack view={view} />
+                <div className="below">
+                  <Program listing={listing} source={source} diagnostics={edited ? [] : diagnostics} edited={edited} open={editing || edited || broken} focus={editing}
+                    here={here} culprit={hovered ? undefined : lineOf(culprit)} onChange={desk.edit}
+                    onOpen={() => { setEditing(true) }} onClose={() => {
+                      if (edited) desk.toggleRun()
+                      setEditing(false)
+                    }} />
                   <Registers view={view} />
                 </div>
-                <MemoryView start={state.memoryStart} bytes={state.memory} onStart={setMemory} />
-              </div>
+                <Stages view={view} listing={listing} />
+                <MemoryView start={sim.memoryStart} bytes={sim.memory} onStart={desk.showMemory} />
+              </>
             )}
-            {view && tab === 'Caches' && <Caches view={view} theme={palette} onTurnOn={() => { start(source, { ...config, caches: defaultCaches }, true) }} />}
-            {view && tab === 'Predictors' && <Predictors view={view} config={config} theme={palette} />}
+            {view && tab === 'Caches' && <Caches view={view} config={config} theme={palette} seeking={seeking} onCaches={(caches) => { desk.configure({ ...config, caches } satisfies MachineConfig) }} />}
+            {view && tab === 'Predictors' && <Predictors view={view} listing={listing} config={config} theme={palette} />}
           </>
         )}
       </main>
