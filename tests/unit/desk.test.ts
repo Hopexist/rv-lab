@@ -166,6 +166,8 @@ describe('the Caches screen', () => {
     expect(text()).toContain(`In cycle 123,800 the data cache was asked for the line at ${((access?.line as number) * 16 >>> 0).toString(16)} and did not have it. L2 did`)
     expect(text().match(/data-mark="\w+"[^>]*data-address/g)).toHaveLength(2)
     expect(text()).toContain('Dirty, newer than memory')
+    // A 16-byte line ends at its last byte, not at the first one of the next line.
+    expect(text()).toContain('holds 801001c0 to 801001cf')
 
     desk.open('Pipeline')
     settle()

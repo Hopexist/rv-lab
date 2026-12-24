@@ -34,6 +34,7 @@ export function markOf(cache: CacheView, index: number, access: Access | null): 
 }
 
 export const addressOf = (line: number, lineBytes: number) => hex((line * lineBytes) >>> 0)
+export const lastByteOf = (line: number, lineBytes: number) => hex((line * lineBytes + lineBytes - 1) >>> 0)
 
 /** Says what the latest access did. */
 export function describeAccess(access: Access, lineBytes: number, { l2Latency, memoryLatency }: CacheHierarchyConfig): string {

@@ -17,7 +17,7 @@ skip:
     addi s1, s1, -1
     bnez s1, next           # taken 7 times, then not
 
-    addi a0, a0, -100       # the sum should be 100, so this gives exit code 0
+    addi a0, a0, -100       # the sum is 100, so exit code 0
     li   a7, 93
     ecall
 

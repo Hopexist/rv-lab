@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { defaultCaches, type CacheHierarchyConfig, type MachineConfig } from '../core/index.ts'
 import type { CacheView, View } from '../worker/session.ts'
-import { addressOf, describeAccess, describeMisses, latestAccess, markOf, type Access } from './access.ts'
+import { addressOf, describeAccess, describeMisses, lastByteOf, latestAccess, markOf, type Access } from './access.ts'
 import { SMALL_CACHES } from './desk.ts'
 import { Grid, tokens } from './Grid.tsx'
 import { count, hex, percent } from './names.ts'
@@ -116,7 +116,7 @@ function CachePanel({ cache, access, theme }: { cache: CacheView; access: Access
           onChange={(e) => { setChosen(set * ways + Math.min(ways - 1, Math.max(0, Number(e.target.value)))) }} /></label>
         <p>
           {state[index]
-            ? <>holds <code>{addressOf(line, lineBytes)}</code> to <code>{addressOf(line + 1, lineBytes)}</code>, {STATES[state[index] as number]}, tag <code>{hex((line >>> 0) >>> Math.log2(sets), 1)}</code>.</>
+            ? <>holds <code>{addressOf(line, lineBytes)}</code> to <code>{lastByteOf(line, lineBytes)}</code>, {STATES[state[index] as number]}, tag <code>{hex((line >>> 0) >>> Math.log2(sets), 1)}</code>.</>
             : 'is empty.'}
           {history.length > 0 && <> Latest events: {history.map((e) => `cycle ${count(e.cycle)} ${e.kind === 'evict' ? 'evicted' : e.kind}${state[index] ? '' : ` ${addressOf(e.line, lineBytes)}`}`).join(', ')}.</>}
         </p>
