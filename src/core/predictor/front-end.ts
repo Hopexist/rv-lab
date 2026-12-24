@@ -26,7 +26,8 @@ export class FrontEnd {
   private readonly committedRas: ReturnStack
   private readonly perfect: boolean
   private readonly idealBtb: boolean
-  private readonly trace: Uint32Array | null
+  /** Never changes during a run. */
+  readonly trace: Uint32Array | null
   private readonly stages: Slot[]
   private readonly MEM: number
   private specLo = 0

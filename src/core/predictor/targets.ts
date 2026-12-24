@@ -93,6 +93,12 @@ export class ReturnStack {
     return address
   }
 
+  /** Newest first. */
+  list(): number[] {
+    const size = this.values.length
+    return Array.from({ length: this.count }, (_, i) => this.values[(this.top + size - i) % size] as number)
+  }
+
   copyFrom(other: ReturnStack): void {
     this.values.set(other.values)
     this.top = other.top
