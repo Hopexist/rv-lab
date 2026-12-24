@@ -8,11 +8,13 @@ export interface Decoded {
   rs2: number
   /** Sign-extended immediate. For LUI and AUIPC it is already shifted left by 12. */
   imm: number
+  /** CSR number, 0 for other instructions. */
+  csr: number
   /** The raw instruction, as int32. */
   word: number
 }
 
-export const newDecoded = (): Decoded => ({ op: Op.ILLEGAL, rd: 0, rs1: 0, rs2: 0, imm: 0, word: 0 })
+export const newDecoded = (): Decoded => ({ op: Op.ILLEGAL, rd: 0, rs1: 0, rs2: 0, imm: 0, csr: 0, word: 0 })
 
 // Candidates by opcode bits 6:2, so a lookup checks at most the 18 instructions sharing an opcode.
 const BUCKETS: Spec[][] = Array.from({ length: 32 }, (_, i) => SPECS.filter((s) => ((s.match >> 2) & 31) === i))
@@ -32,7 +34,7 @@ export function decode(word: number, out: Decoded = newDecoded()): Decoded {
   const spec = find(word)
   out.op = spec ? spec.op : Op.ILLEGAL
   out.word = word
-  out.rd = out.rs1 = out.rs2 = out.imm = 0
+  out.rd = out.rs1 = out.rs2 = out.imm = out.csr = 0
   if (!spec) return out
 
   const rd = (word >> 7) & 31
@@ -76,6 +78,16 @@ export function decode(word: number, out: Decoded = newDecoded()): Decoded {
     case 'fence':
       out.imm = word >>> 20
       break
+    case 'csr':
+      out.rd = rd
+      out.rs1 = rs1
+      out.csr = word >>> 20
+      break
+    case 'csri':
+      out.rd = rd
+      out.imm = rs1
+      out.csr = word >>> 20
+      break
     case 'none':
       break
   }
@@ -83,7 +95,7 @@ export function decode(word: number, out: Decoded = newDecoded()): Decoded {
 }
 
 /** Inverse of decode. The caller has already checked that `imm` fits. */
-export function encode(op: Op, rd: number, rs1: number, rs2: number, imm: number): number {
+export function encode(op: Op, rd: number, rs1: number, rs2: number, imm: number, csr = 0): number {
   const spec = SPECS[op - 1]
   if (!spec) throw new Error(`cannot encode op ${op}`)
   const { format, match } = spec
@@ -109,6 +121,10 @@ export function encode(op: Op, rd: number, rs1: number, rs2: number, imm: number
         match | (rd << 7) |
         (imm & 0xff000) | ((imm & 0x800) << 9) | ((imm & 0x7fe) << 20) | ((imm >> 20) << 31)
       )
+    case 'csr':
+      return match | (rd << 7) | (rs1 << 15) | (csr << 20)
+    case 'csri':
+      return match | (rd << 7) | (imm << 15) | (csr << 20)
     case 'none':
       return match
   }

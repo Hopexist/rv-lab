@@ -9,12 +9,12 @@ const BUF = 0x80100000
 const MIN = -0x80000000
 const MAX = 0x7fffffff
 
-function boot(source: string, regs: Record<number, number> = {}) {
+function boot(source: string, regs: Record<number, number> = {}, tohost?: number) {
   const program = assemble(source)
   const memory = new Memory()
   memory.write(program.text.base, program.text.data)
   memory.write(program.data.base, program.data.data)
-  const iss = new Iss(memory, program.entry)
+  const iss = new Iss(memory, program.entry, tohost)
   for (const [r, value] of Object.entries(regs)) iss.regs[Number(r)] = value
   return iss
 }
@@ -96,8 +96,127 @@ const STORES: [string, number, number, number][] = [
   ['sw a2, 0(a1)', 0x89abcdef, 4, 0x89abcdef | 0],
 ]
 
-test('the execution tests cover all 48 RV32IM instructions', () => {
-  const elsewhere = ['jal', 'jalr', 'fence', 'ecall', 'ebreak']
+// [instruction, a1, expected a0, expected mcause afterwards] starting from mcause = 0b1100
+const CSR_TESTS: [string, number, number, number][] = [
+  ['csrrw a0, mcause, a1', -1, 0b1100, -1],
+  ['csrrs a0, mcause, a1', 0b1010, 0b1100, 0b1110],
+  ['csrrc a0, mcause, a1', 0b1010, 0b1100, 0b0100],
+  ['csrrwi a0, mcause, 31', 0, 0b1100, 31],
+  ['csrrsi a0, mcause, 3', 0, 0b1100, 0b1111],
+  ['csrrci a0, mcause, 4', 0, 0b1100, 0b1000],
+]
+
+test.each(CSR_TESTS)('%s', (source, a1, a0, mcause) => {
+  const iss = boot(source, { 11: a1 })
+  iss.csrs.mcause = 0b1100
+  iss.step()
+  expect(iss.halt).toBeNull()
+  expect([iss.regs[10], iss.csrs.mcause]).toEqual([a0, mcause])
+  expect(iss.commit).toMatchObject({ rd: 10, value: a0 })
+})
+
+test('csrrw with the same source and destination swaps', () => {
+  const iss = boot('csrrw a1, mcause, a1', { 11: 5 })
+  iss.csrs.mcause = 9
+  iss.step()
+  expect([iss.regs[11], iss.csrs.mcause]).toEqual([9, 5])
+})
+
+test('mtvec and mepc drop their low two bits', () => {
+  const iss = boot('csrw mepc, a1\ncsrw mtvec, a1', { 11: 0x1007 })
+  iss.run(2)
+  expect([iss.csrs.mepc, iss.csrs.mtvec]).toEqual([0x1004, 0x1004])
+})
+
+test('the other startup CSRs accept writes, ignore them and read 0', () => {
+  const names = ['mstatus', 'mie', 'medeleg', 'mideleg', 'satp', 'stvec', 'pmpcfg0', 'pmpaddr0', '0x744']
+  for (const name of names) {
+    const iss = boot(`csrw ${name}, a1\ncsrr a0, ${name}`, { 10: 7, 11: -1 })
+    expect([name, iss.run(2), iss.regs[10]]).toEqual([name, null, 0])
+  }
+})
+
+test('mhartid reads 0, and only writes to it are illegal', () => {
+  const read = boot('csrr a0, mhartid\ncsrrsi a0, mhartid, 0\ncsrrci a0, mhartid, 0', { 10: 7 })
+  expect([read.run(3), read.regs[10]]).toEqual([null, 0])
+  for (const source of ['csrw mhartid, zero', 'csrs mhartid, a1', 'csrwi mhartid, 0', 'csrsi mhartid, 1']) {
+    expect(boot(source).run(1)).toMatchObject({ kind: 'error', reason: expect.stringMatching(/illegal instruction/) })
+  }
+})
+
+test('an unknown CSR is an illegal instruction and changes nothing', () => {
+  const iss = boot('csrr a0, 0x123', { 10: 7 })
+  expect(iss.run(1)).toMatchObject({ kind: 'error', reason: expect.stringMatching(/illegal instruction/) })
+  expect(iss.regs[10]).toBe(7)
+})
+
+describe('traps once mtvec is written', () => {
+  test.each([
+    ['ecall', 11],
+    ['li a7, 93\necall', 11], // the exit call is only special without a handler
+    ['ebreak', 3],
+    ['.word 0', 2],
+    ['csrr a0, 0x123', 2],
+    ['jal a0, 0x80000006', 0],
+    ['jalr a0, 2(zero)', 0],
+    ['beq zero, zero, 0x80000006', 0],
+  ])('%j goes to the handler with cause %i, and mret resumes', (source, cause) => {
+    const iss = boot(`
+      la t0, handler
+      csrw mtvec, t0
+      ${source}
+      j done
+    handler:
+      csrr s1, mcause
+      csrr s2, mepc
+      addi t1, s2, 4
+      csrw mepc, t1
+      mret
+    done:
+      j done`)
+    const trapPc = BASE + (source.includes('\n') ? 16 : 12)
+    const before = (trapPc - BASE) / 4
+    iss.run(before)
+    expect(iss.pc).toBe(trapPc)
+    iss.step()
+    // The trapping instruction takes a commit slot but writes nothing.
+    expect(iss.commit).toEqual({ pc: trapPc, rd: 0, value: 0, memSize: 0, memAddr: 0, memValue: 0 })
+    expect([iss.instret, iss.pc]).toEqual([before + 1, trapPc + 8])
+    iss.run(5)
+    expect([iss.halt, iss.regs[9], iss.regs[18], iss.regs[10]]).toEqual([null, cause, trapPc | 0, 0])
+    expect(iss.pc).toBe(trapPc + 4)
+  })
+})
+
+test('stores are visible to later fetches after fence.i', () => {
+  const iss = boot(`
+      la   t0, patch
+      li   t1, 0x00700513   # addi a0, zero, 7
+      sw   t1, 0(t0)
+      fence.i
+    patch:
+      li   a0, 1
+      li   a7, 93
+      ecall`)
+  expect(iss.run(20)).toEqual({ kind: 'exit', code: 7 })
+})
+
+describe('tohost', () => {
+  const run = (source: string) => boot(source, { 11: BUF, 12: 1, 13: 0x53b }, BUF).run(10)
+  test('1 is a pass, any other nonzero value is a failure code', () => {
+    expect(run('sw a2, 0(a1)')).toEqual({ kind: 'exit', code: 0 })
+    expect(run('sw a3, 0(a1)')).toEqual({ kind: 'exit', code: 0x53b })
+  })
+  test('zero and neighbouring addresses do not halt', () => {
+    expect(run('sw zero, 0(a1)\nsw a2, 4(a1)\nx: j x')).toBeNull()
+  })
+  test('without a tohost address the same store is ordinary', () => {
+    expect(boot('sw a2, 0(a1)\nx: j x', { 11: BUF, 12: 1 }).run(10)).toBeNull()
+  })
+})
+
+test('the execution tests cover all 56 supported instructions', () => {
+  const elsewhere = ['jal', 'jalr', 'fence', 'fence.i', 'ecall', 'ebreak', 'mret', ...CSR_TESTS.map(([s]) => s.split(' ')[0])]
   const covered = [COMPUTE, BRANCHES, LOADS, STORES].flat().map((row) => String(row[0]).split(' ')[0])
   expect([...new Set([...covered, ...elsewhere])].sort()).toEqual(SPECS.map((s) => s.name).sort())
 })

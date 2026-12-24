@@ -10,11 +10,13 @@ export const Op = {
   ADD: 28, SUB: 29, SLL: 30, SLT: 31, SLTU: 32, XOR: 33, SRL: 34, SRA: 35, OR: 36, AND: 37,
   FENCE: 38, ECALL: 39, EBREAK: 40,
   MUL: 41, MULH: 42, MULHSU: 43, MULHU: 44, DIV: 45, DIVU: 46, REM: 47, REMU: 48,
+  FENCE_I: 49, MRET: 50,
+  CSRRW: 51, CSRRS: 52, CSRRC: 53, CSRRWI: 54, CSRRSI: 55, CSRRCI: 56,
 } as const
 export type Op = (typeof Op)[keyof typeof Op]
 
-/** Operand layout. `shift` is I-type with a 5-bit immediate; `none` has no operands. */
-export type Format = 'R' | 'I' | 'shift' | 'load' | 'S' | 'B' | 'U' | 'J' | 'fence' | 'none'
+/** Operand layout. `shift` is I-type with a 5-bit immediate; `csri` is a CSR instruction with one; `none` has no operands. */
+export type Format = 'R' | 'I' | 'shift' | 'load' | 'S' | 'B' | 'U' | 'J' | 'fence' | 'csr' | 'csri' | 'none'
 
 export interface Spec {
   name: string
@@ -26,7 +28,7 @@ export interface Spec {
 }
 
 const spec = (op: keyof typeof Op, format: Format, opcode: number, funct3 = 0, funct7 = 0): Spec => ({
-  name: op.toLowerCase(),
+  name: op.toLowerCase().replace('_', '.'),
   op: Op[op],
   format,
   match: opcode | (funct3 << 12) | (funct7 << 25),
@@ -86,6 +88,14 @@ export const SPECS: readonly Spec[] = [
   spec('DIVU', 'R', 0x33, 5, 1),
   spec('REM', 'R', 0x33, 6, 1),
   spec('REMU', 'R', 0x33, 7, 1),
+  { ...spec('FENCE_I', 'none', 0x0f, 1), mask: 0x707f }, // its other fields are reserved and ignored
+  { ...spec('MRET', 'none', 0x73), match: 0x30200073 },
+  spec('CSRRW', 'csr', 0x73, 1),
+  spec('CSRRS', 'csr', 0x73, 2),
+  spec('CSRRC', 'csr', 0x73, 3),
+  spec('CSRRWI', 'csri', 0x73, 5),
+  spec('CSRRSI', 'csri', 0x73, 6),
+  spec('CSRRCI', 'csri', 0x73, 7),
 ]
 
 /** Mnemonic by Op. */
