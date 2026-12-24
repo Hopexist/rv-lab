@@ -7,6 +7,9 @@ export type Request =
   | { type: 'step'; cycles: number }
   | { type: 'step-instruction' }
   | { type: 'back'; cycles: number }
+  | { type: 'go-to'; cycle: number }
+  /** Asks for the next wrong path after an instruction. The answer is a `found` update. */
+  | { type: 'find-mispredict'; after: number }
   | { type: 'run' }
   | { type: 'pause' }
   | { type: 'reset' }
@@ -30,6 +33,7 @@ export const MEMORY_BYTES = 256
 /** What the worker sends back. */
 export type Update =
   | { type: 'state'; view: View; rows: DiagramRow[]; memoryStart: number; memory: number[]; running: boolean; explanation: string | null }
+  | { type: 'found'; selection: Selection | null }
   | { type: 'rejected'; diagnostics: Diagnostic[] }
 
 const SLICE_MS = 30
@@ -84,6 +88,10 @@ export function createHandler(
       if (!running) update()
       return
     }
+    if (request.type === 'find-mispredict') {
+      post({ type: 'found', selection: session?.findMispredict(request.after) ?? null })
+      return
+    }
     run++
     running = false
     switch (request.type) {
@@ -102,6 +110,7 @@ export function createHandler(
       case 'step': session?.step(request.cycles); break
       case 'step-instruction': session?.stepInstruction(); break
       case 'back': session?.stepBack(request.cycles); break
+      case 'go-to': session?.goTo(request.cycle); break
       case 'pause': break
     }
     update()

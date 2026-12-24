@@ -15,6 +15,9 @@ const open = (source: string, config = full) => {
   return session
 }
 
+/** Everything but how far the run once got, which stepping back leaves alone on purpose. */
+const visible = (session: Session) => ({ ...session.view(), maxCycle: null })
+
 describe('stepping back', () => {
   test.each([
     ['full machine', full],
@@ -31,11 +34,11 @@ describe('stepping back', () => {
       expect(back.cycle).toBe(cycle)
     }
     there.step(9)
-    expect(back.view()).toEqual(there.view())
+    expect(visible(back)).toEqual(visible(there))
     // From here on both must behave the same, so nothing hidden was left behind.
     there.step(40_000)
     back.step(40_000)
-    expect(back.view()).toEqual(there.view())
+    expect(visible(back)).toEqual(visible(there))
     expect(back.diagram(20_000, 50)).toEqual(there.diagram(20_000, 50))
     expect(back.memory(0x80100000, 6_000)).toEqual(there.memory(0x80100000, 6_000))
   })
@@ -81,6 +84,43 @@ describe('pipeline diagram', () => {
       [4, 'IF ID EX', 'flight'],
       [5, 'IF ID', 'flight'],
       [6, 'IF', 'flight'],
+    ])
+  })
+})
+
+test('each lost cycle in the diagram carries its cause', () => {
+  const session = open('lw t0, 0(gp)\nadd t1, t0, t0\nbeq zero, zero, L\nnop\nnop\nL: li a7, 93\necall', defaultConfig)
+  session.step(100)
+  const rows = session.diagram(1, 5)
+  expect(rows.map((r) => r.lost.map((c) => c ?? '.').join(' '))).toEqual([
+    '. . . . .',
+    '. . load-use . . .', // ID twice
+    '. load-use . . . .', // held in IF behind it
+    '. mispredict',
+    'mispredict',
+  ])
+})
+
+describe('finding and explaining predictions', () => {
+  const source = 'li s0, 3\nl: addi s0, s0, -1\nbnez s0, l\nli a7, 93\necall'
+  const session = open(source, { ...defaultConfig, predictor: { kind: 'bimodal', bytes: 256 } })
+  session.step(100)
+
+  test('steps through the wrong paths, one stop each, then starts over', () => {
+    // Taken, taken, not taken against a counter that starts at weakly not taken: wrong, right, wrong.
+    const first = session.findMispredict(0)
+    const second = session.findMispredict(first?.seq ?? 0)
+    expect(second?.seq).toBeGreaterThan(first?.seq ?? 0)
+    expect(session.findMispredict(second?.seq ?? 0)).toEqual(first)
+    expect(session.explain(first?.seq ?? 0, first?.cycle ?? 0)).toMatch(/bne s0, zero, .* was mispredicted/)
+  })
+
+  test('the log says how each prediction was made and how it turned out', () => {
+    const log = session.view().predictor.recent
+    expect(log.map((p) => [p.how, p.taken, p.actual])).toEqual([
+      ['index 0x2, counter 3', true, false],
+      ['index 0x2, counter 2', true, true],
+      ['index 0x2, counter 1', false, true],
     ])
   })
 })
@@ -163,7 +203,7 @@ describe('worker protocol', () => {
     const at300 = state().view
     send({ type: 'step', cycles: 1 })
     send({ type: 'back', cycles: 1 })
-    expect(state().view).toEqual(at300)
+    expect(state().view).toEqual({ ...at300, maxCycle: 301 })
 
     send({ type: 'run' })
     expect(state().running).toBe(true)
