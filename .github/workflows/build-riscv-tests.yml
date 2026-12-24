@@ -1,0 +1,47 @@
+# Builds the official riscv-tests binaries and commits them to tests/elf/ on the branch it runs on.
+# Run it by hand, or change this file on a branch other than main.
+name: Build riscv-tests
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: [.github/workflows/build-riscv-tests.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04 # ships GCC 13.2 for RISC-V
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: riscv-software-src/riscv-tests
+          ref: d11abcf43810c3f3abcb3e033d4b7de165cd07e7
+          submodules: true
+          path: riscv-tests
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-riscv64-unknown-elf
+      - name: Build
+        run: |
+          riscv64-unknown-elf-gcc --version | head -1
+          rm -rf tests/elf && mkdir -p tests/elf
+          cd riscv-tests
+          for source in isa/rv32ui/*.S isa/rv32um/*.S; do
+            suite=$(basename "$(dirname "$source")")
+            riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -static \
+              -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles \
+              -Ienv/p -Iisa/macros/scalar -Tenv/p/link.ld "$source" \
+              -o "../tests/elf/$suite-$(basename "$source" .S).elf"
+          done
+          cp LICENSE ../tests/elf/LICENSE.riscv-tests
+          cp env/LICENSE ../tests/elf/LICENSE.riscv-test-env
+          test "$(ls ../tests/elf/*.elf | wc -l)" -eq 51
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add tests/elf
+          git diff --cached --quiet && exit 0
+          git commit -m 'test(elf): build riscv-tests binaries'
+          git push origin "HEAD:$GITHUB_REF_NAME"
